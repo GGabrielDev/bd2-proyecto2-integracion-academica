@@ -17,9 +17,9 @@ test-results/
 blob-report/
 playwright/.cache/
 
-# Almacenamiento multimedia local de pruebas/desarrollo
-storage/media/*
-!storage/media/.gitkeep
+# Almacenamiento local de snapshots y reportes archivados de prueba/desarrollo
+storage/archives/*
+!storage/archives/.gitkeep
 
 # Sistema operativo, logs e IDEs
 .DS_Store

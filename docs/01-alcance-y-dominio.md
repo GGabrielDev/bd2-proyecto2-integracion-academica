@@ -1,39 +1,38 @@
-# 01 — Alcance, Dominio y Actores del Sistema
+# 01 — Alcance, Dominio y Fuentes Académicas
 
 ## 1. Descripción del Dominio Institucional
 
-La institución administra un **acervo digital multimedia** compuesto por cinco tipos de recursos heterogéneos que comparten una identidad archivística común, relaciones hacia entidades transversales (**autores**, **colecciones**, **etiquetas**) y perfiles de **almacenamiento desacoplado**, pero que divergen fuertemente en sus metadatos técnicos y descriptivos.
+La institución universitaria recibe, normaliza e integra información académica proveniente de **tres sistemas heterogéneos** expuestos mediante API REST JSON:
 
-### Taxonomía de los 5 Tipos de Recurso
+| Sistema Fuente | Código | Dominio Autoritativo (*Source of Truth*) | Endpoints Simulados Base | Variaciones / Atributos Variables (`JSON`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sistema de Admisión y Registro** | `admision` | Datos personales del estudiante, cohorte de ingreso y becas iniciales | `/mock/admision/v1/estudiantes` | Becas dinámicas, contactos de emergencia, atributos específicos por facultad y campo `ext` |
+| **Sistema de Matrícula** | `matricula` | Catálogo de asignaturas, períodos académicos e inscripciones | `/mock/matricula/v1/asignaturas`, `/mock/matricula/v1/inscripciones` | Modalidades de cursado, sede/sección y metadatos de inscripción |
+| **LMS / Plataforma de Evaluaciones** | `lms` | Calificaciones parciales, finales, rúbricas y rectificaciones de nota | `/mock/lms/v1/calificaciones`, `/mock/lms/v2/calificaciones` | **Versiones `v1` y `v2`** para demostrar *schema drift* en vivo (cambio de escala `0–100` → `0–10`, renombre de llaves, rúbricas anidadas, `competencias[]` y atributos aditivos) |
 
-| `tipo_recurso` | Descripción en el Acervo | Atributos Estables (Relacionales) | Metadatos Específicos Embebidos (`metadatos_json`) |
-| :--- | :--- | :--- | :--- |
-| **`libro`** | Monografías, libros digitales, ediciones escaneadas (PDF, EPUB) | Título, descripción, año, estado, archivo lógico, SHA-256 | `isbn`, `editorial`, `edicion`, `numero_paginas`, `idiomas[]`, `indice_capitulos[]`, `formato_digital`, `derechos` |
-| **`fotografia`** | Acervo fotográfico histórico o documental (JPEG, PNG, TIFF, WebP) | Título, descripción, año, estado, archivo lógico, SHA-256 | `dimensiones` (`ancho_px`, `alto_px`), `espacio_color`, `exif` (`camara`, `lente`, `iso`, `apertura`, `velocidad_obturacion`, `fecha_captura`), `ubicacion`, `idiomas[]`, `derechos` |
-| **`video`** | Grabaciones institucionales, conferencias, documentales (MP4, WebM) | Título, descripción, año, estado, archivo lógico, SHA-256 | `duracion_segundos`, `resolucion` (`ancho_px`, `alto_px`), `fps`, `codec_video`, `codec_audio`, `idiomas[]`, `idiomas_subtitulos[]`, `capitulos[]`, `derechos` |
-| **`audio`** | Entrevistas, podcasts, registros sonoros, música (MP3, FLAC, OGG, WAV) | Título, descripción, año, estado, archivo lógico, SHA-256 | `duracion_segundos`, `bitrate_kbps`, `frecuencia_hz`, `canales`, `codec_audio`, `idiomas[]`, `transcripcion_disponible`, `pistas[]`, `derechos` |
-| **`documento`** | Actas, informes técnicos, manuscritos, artículos PDF/DOCX/ODT | Título, descripción, año, estado, archivo lógico, SHA-256 | `tipo_documental`, `numero_paginas`, `entidad_emisora`, `codigo_expediente`, `idiomas[]`, `ocr_aplicado`, `palabras_clave_tecnicas[]`, `derechos` |
+### Las 4 Entidades Académicas Integradas
+1. **`estudiantes`**: Identidad (`carnet`, `nombres`, `apellidos`, `email_institucional`, `carrera`, `cohorte`, `estado_academico`) + `perfil_json` (beca, contacto de emergencia, atributos de facultad y bloque extensible `ext`).
+2. **`asignaturas`**: Catálogo institucional (`codigo`, `nombre`, `descripcion`, `creditos`, `departamento`, `activa`).
+3. **`inscripciones`**: Vínculo único `(estudiante, asignatura, periodo)` con `grupo`, `estado_inscripcion` (`inscrito`, `retirado`, `aprobado`, `reprobado`) y origen de fuente.
+4. **`calificaciones`**: Nota final consolidada en escala institucional `0.00–10.00`, escala original (`0-100`, `0-10`, `literal`), `estado_aprobacion`, versión actual y `detalle_evaluacion_json` (desglose variable de evaluaciones, `competencias[]`, `modalidad_evaluacion` y bloque `ext`), respaldada por un historial inmutable de rectificaciones (`calificacion_historial`).
 
 ---
 
 ## 2. Actores y Matriz de Permisos (RBAC)
 
-El sistema contempla tres roles bien delimitados:
+El sistema contempla tres perfiles de acceso claramente delimitados:
 
-| Capacidad / Operación | `lector` (Público Anónimo) | `curador` (Autenticado) | `admin` (Autenticado) |
+| Capacidad / Operación | `consulta` (Público / Académico) | `operador_integracion` (Autenticado) | `admin` (Autenticado) |
 | :--- | :---: | :---: | :---: |
-| Explorar catálogo publicado (`estado = 'publicado'`) | Sí | Sí | Sí |
-| Filtrar por autor, colección, tipo, etiqueta y atributos JSON | Sí | Sí | Sí |
-| Ver ficha técnica y reproducir/descargar archivo público | Sí | Sí | Sí |
-| Exportar ficha individual en JSON, XML (Dublin Core) y JSON-LD | Sí | Sí | Sí |
-| Ver borradores y recursos archivados (`estado != 'publicado'`) | No | Sí | Sí |
-| Crear, editar y publicar/archivar recursos y metadatos JSON | No | Sí | Sí |
-| Subir y reemplazar archivos multimedia en almacenamiento asignado | No | Sí | Sí |
-| Gestionar autores, colecciones y etiquetas | No | Sí | Sí |
-| Importar recursos desde XML externo (validado con XSD + anti-XXE) | No | Sí | Sí |
-| Exportar catálogo masivo (CSV / lote JSON / lote XML) | Limitado (solo publicados) | Sí | Sí |
-| Gestionar perfiles de `almacenamientos` (local/remoto) | No | No | Sí |
-| Administrar usuarios (`curador`, `admin`) y consultar auditoría | No | No | Sí |
+| Consultar catálogo de asignaturas y períodos académicos | Sí | Sí | Sí |
+| Consultar kardex / expediente JSON por carnet y reportes de rendimiento | Sí *(datos académicos públicos o demo autorizada)* | Sí | Sí |
+| Descargar reportes exportados (JSON consolidado, XML, CSV, Kardex HTML) | Sí | Sí | Sí |
+| Ejecutar sincronización manual contra `/mock/*` o API externa configurada | No | Sí | Sí |
+| Ingestar payloads *push* JSON o importar actas académicas XML (anti-XXE) | No | Sí | Sí |
+| Inspeccionar lotes, alertas de *schema drift* y ejecutar *replay* de cuarentena | No | Sí | Sí |
+| Archivar y descargar snapshots crudos/reportes en `ArchiveStorageInterface` | No | Sí | Sí |
+| Configurar `sistemas_fuente` (URLs, tokens, precedencia) y `almacenamientos` | No | No | Sí |
+| Administrar usuarios RBAC y auditar eventos de seguridad | No | No | Sí |
 
 ---
 
@@ -41,25 +40,25 @@ El sistema contempla tres roles bien delimitados:
 
 | Capacidad | MVP Base (Evaluación Mínima) | Producto Completo de Producción (VPS + Dominio) |
 | :--- | :--- | :--- |
-| **Modelado y Persistencia** | Esquema MySQL híbrido con columnas relacionales + columna JSON | Mismo esquema enriquecido con columnas `VIRTUAL` indexadas, índice multivaluado, `FULLTEXT`, auditoría y migraciones versionadas |
-| **Validación** | JSON Schema validado en PHP con ejemplo válido e inválido | JSON Schema Draft 2020-12 modular (`$ref`) + XSD 1.0 para XML + guardas `CHECK` en MySQL + errores RFC 9457 |
-| **Consultas** | 3 consultas demostrativas (relacional + semiestructurada) | 6+ consultas facetadas, paginadas y optimizadas con `EXPLAIN` verificado en pruebas de integración |
-| **Archivos Multimedia** | Metadatos de referencia o carga simple | Almacenamiento desacoplado configurable (`local_mount`, `s3_compatible`, `remote_http`), validación MIME real (`finfo`), hash SHA-256 y streaming `HTTP Range` (206) |
-| **Interfaz Web** | Vistas básicas para consultar e inspeccionar JSON | SPA en React + TypeScript con portal público, reproductor multimedia, panel administrativo y previsualizador JSON/XML |
-| **Seguridad y Operación** | PDO preparado, escapado HTML y anti-XXE | Lo anterior + Argon2id, tokens/cookies `HttpOnly`, headers CSP/`nosniff`, Docker Compose con Caddy/Nginx TLS automático y Smoke Tests post-deploy |
+| **Consumo API REST** | Simulador multi-endpoint documentado (`/mock/*`) consumido vía PHP | Cliente HTTP configurable (`EXTERNAL_API_BASE_URL`) que permite alternar entre el simulador multi-endpoint y APIs reales sin tocar código |
+| **Cambios de Estructura** | Explicación y demo entre payload `v1` y `v2` | Pipeline persistente de 3 capas: *Staging crudo inmutable* (`payload_raw_json`) + *Adaptadores versionados* + *Tolerant Reader (`ext` + alerta de drift)* + *Cuarentena por registro con replay* |
+| **Persistencia y Reconciliación** | MySQL híbrido (tablas relacionales + JSON) | MySQL 8.4 LTS con UPSERT idempotente, reglas *Source of Truth* por dominio, `calificacion_historial` inmutable, columnas `VIRTUAL`, índice multivaluado, `FULLTEXT` y `JSON_TABLE` |
+| **Reportes e Intercambio** | Consultas académicas + reporte JSON | Reportes JSON (kardex, rendimiento, ingesta/drift), intercambio bidireccional XML/XSD anti-XXE, CSV seguro y Kardex HTML escapado |
+| **Almacenamiento Externo** | Opcional o en memoria | `ArchiveStorageInterface` desacoplado (`local_mount` en disco aparte, `s3_compatible`, `remote_http`) para snapshots de lotes crudos y reportes archivados con `SHA-256` |
+| **Interfaz, Seguridad y Despliegue** | Vistas de consulta y validación | SPA React + TypeScript, Argon2id, cookies `HttpOnly`, RFC 9457, Docker Compose + Caddy/Nginx TLS en VPS y TDD en 4 niveles |
 
 ---
 
 ## 4. Historias de Usuario Clave
 
-### Portal Público de Catálogo (`lector`)
-1. **Búsqueda facetada transversal**: Como visitante, quiero buscar por texto libre y combinar filtros por tipo de recurso, autor, colección y etiqueta para localizar materiales específicos del acervo.
-2. **Filtrado sobre metadatos específicos**: Como investigador, quiero filtrar libros por ISBN o editorial, videos/audios por idioma o duración máxima, y fotografías por licencia o cámara para acotar resultados técnicos sin revisar ficha por ficha.
-3. **Visualización y descarga desacoplada**: Como visitante, quiero previsualizar imágenes, leer/descargar libros o documentos y reproducir audio/video con adelanto (*seeking* vía `HTTP Range`) independientemente de en qué disco o servidor externo resida el binario.
-4. **Interoperabilidad de ficha**: Como usuario externo, quiero descargar los metadatos de cualquier recurso publicado en JSON canónico, XML institucional o JSON-LD para reutilizarlos en otros sistemas bibliográficos.
+### Integración, Drift y Reconciliación (`operador_integracion` / `admin`)
+1. **Sincronización multi-endpoint**: Como operador, quiero disparar la sincronización de `admision v1`, `matricula v1`, `lms v1` y `lms v2` mediante cliente HTTP para consolidar estudiantes, asignaturas, inscripciones y calificaciones en MySQL 8.4.
+2. **Tolerancia a campos nuevos (*drift* aditivo)**: Como operador, quiero que si el LMS agrega campos nuevos no previstos (ej. `proctoring_score` o `insignia`), el integrador los preserve en `ext` sin fallar, registrando una alerta visible de *schema drift*.
+3. **Aislamiento en cuarentena y *replay***: Como operador, quiero que un registro con estructura *breaking* (ej. nota no numérica o `carnet` ausente) quede aislado en cuarentena con su diagnóstico JSON Pointer sin abortar los demás registros válidos del lote, pudiendo reprocesarlo tras ajustar el adaptador o corregir el origen.
+4. **Reconciliación autoritativa y rectificaciones**: Como coordinador académico, quiero que los datos personales provengan siempre de Admisión, las inscripciones de Matrícula y las calificaciones del LMS, conservando el historial completo si el LMS rectifica una nota posteriormente.
 
-### Panel Administrativo (`curador` / `admin`)
-5. **Alta guiada con validación estricta**: Como curador, quiero registrar un recurso eligiendo su `tipo_recurso` y recibir retroalimentación precisa por campo (JSON Pointer) si `metadatos_json` incumple el esquema antes de que llegue a MySQL.
-6. **Carga y verificación de archivo real**: Como curador, quiero subir un archivo multimedia seleccionando el perfil de almacenamiento destino (`almacenamientos`), verificando automáticamente su MIME real y su huella `SHA-256`.
-7. **Importación XML segura**: Como curador, quiero importar un documento XML externo conforme al esquema XSD institucional para registrarlo en el catálogo, con rechazo seguro de cualquier payload malicioso (XXE/DTD).
-8. **Gestión de perfiles de almacenamiento**: Como administrador, quiero configurar y probar conectividad de múltiples destinos de almacenamiento (disco secundario local en el VPS o repositorio remoto S3/HTTP) sin modificar la base de datos de recursos ni el código fuente.
+### Consultas, Reportes e Interoperabilidad (`consulta` / `operador_integracion`)
+5. **Kardex JSON consolidado e imprimible**: Como usuario o sistema consumidor, quiero consultar el kardex de un estudiante por carnet y obtener tanto el reporte JSON consolidado como una ficha HTML escapada o XML validado con XSD.
+6. **Analítica sobre JSON en MySQL 8.4**: Como analista académico, quiero filtrar estudiantes por tipo de beca (`VIRTUAL`), calificaciones por competencia (`Índice Multivaluado`) y calcular promedios por tipo de evaluación (`JSON_TABLE`).
+7. **Importación segura de actas XML**: Como operador, quiero importar un acta de calificaciones externa en XML validada contra XSD y protegida contra ataques XXE/DTD.
+8. **Archivado desacoplado**: Como administrador, quiero almacenar snapshots crudos de lotes y reportes oficiales en un disco separado o almacenamiento remoto S3/HTTP mediante perfiles configurables (`almacenamientos`) sin guardar rutas absolutas en MySQL.

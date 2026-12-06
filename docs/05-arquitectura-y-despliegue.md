@@ -1,39 +1,40 @@
-# 05 — Arquitectura de Software, Almacenamiento Desacoplado y Despliegue en VPS
+# 05 — Arquitectura de Software, Simulador API, Almacenamiento Desacoplado y VPS
 
-Este documento define la estructura del monorepo, la arquitectura en capas del backend **PHP 8.3/8.4 (Slim 4 + PDO)**, la integración con **React + TypeScript (Vite)**, el diseño de **almacenamiento multimedia desacoplado como caso base**, el contrato preliminar de la API REST y la topología de producción en el VPS.
+Este documento define la estructura del monorepo, la arquitectura en capas del backend **PHP 8.3/8.4 (Slim 4 + PDO)**, la integración con **React + TypeScript (Vite)**, el simulador multi-endpoint de APIs externas, el diseño de **almacenamiento desacoplado (`ArchiveStorageInterface`)**, el contrato `/api/v1` y el despliegue en VPS.
 
 ---
 
 ## 1. Estructura Propuesta del Monorepo
 
 ```text
-bd2-proyecto2-repositorio-documental/
+bd2-proyecto2-integracion-academica/
 ├── README.md
 ├── AGENTS.md
 ├── docs/                                # Guardrails y diseño inicial (01..07)
-├── schemas/                             # Contratos JSON Schema Draft 2020-12 y XSD 1.0
-│   ├── resource.schema.json
-│   ├── common/rights.schema.json
-│   ├── types/{libro,fotografia,video,audio,documento}.schema.json
-│   └── xml/resource-dc.xsd
+├── schemas/                             # JSON Schema Draft 2020-12 y XSD 1.0
+│   ├── common/
+│   ├── sources/                         # admision-v1, matricula-v1, lms-v1, lms-v2
+│   ├── canonical/                       # estudiante-perfil, calificacion-detalle, reporte-kardex
+│   └── xml/acta-academica.xsd
 ├── database/
 │   ├── migrations/                      # DDL versionado MySQL 8.4 LTS
-│   └── seeds/                           # Datos iniciales y perfiles de almacenamiento
+│   └── seeds/                           # Fuentes iniciales, períodos y almacenamientos base
 ├── backend/
 │   ├── composer.json
 │   ├── phpunit.xml
 │   ├── public/index.php                 # Front controller Slim 4
 │   └── src/
-│       ├── Http/                        # Controllers, Middlewares (Auth, RBAC, ErrorHandler RFC 9457)
-│       ├── Application/                 # UseCases, DTOs, Normalizadores, Transformers (JSON/XML/LD/CSV)
-│       ├── Domain/                      # Entidades, Value Objects, MediaStorageInterface, Reglas
-│       └── Infrastructure/              # Repositorios PDO, OpisJsonSchemaValidator, XmlSecurityParser, Drivers Storage
+│       ├── Http/                        # Controllers, Middlewares (Auth, RBAC, RFC 9457)
+│       ├── Application/                 # SyncSources, Adaptadores v1/v2, TolerantReader, Replay, Reportes
+│       ├── Domain/                      # Entidades, SourceOfTruthPolicy, ArchiveStorageInterface
+│       ├── Infrastructure/              # PDO Repositories, OpisJsonSchemaValidator, HardenedXmlParser, Drivers Storage
+│       └── MockSources/                 # Simulador API REST multi-endpoint (/mock/admision, /mock/matricula, /mock/lms)
 ├── frontend/
 │   ├── package.json
 │   ├── vite.config.ts
-│   └── src/                             # SPA React + TypeScript (Catálogo público + Panel Admin)
+│   └── src/                             # SPA React + TypeScript (Consultas, Kardex, Monitor Drift/Cuarentena)
 ├── tests/
-│   ├── Fixtures/                        # Documentos JSON/XML válidos, inválidos, límite y payloads XXE
+│   ├── Fixtures/                        # Payloads v1/v2, breaking, conflicto precedencia, actas XML, XXE
 │   ├── Unit/                            # Nivel 1 (PHPUnit sin BD ni red)
 │   ├── Integration/                     # Nivel 2 (PHPUnit + MySQL 8.4 real + Slim in-process)
 │   ├── Smoke/                           # Nivel 3 (Scripts HTTP/CLI <30s)
@@ -47,107 +48,81 @@ bd2-proyecto2-repositorio-documental/
 
 ---
 
-## 2. Arquitectura en Capas (Backend PHP Slim 4 + PDO)
+## 2. Arquitectura en Capas y Consumo de APIs Externas
 
 | Capa | Responsabilidades | Restricciones de Dependencia |
 | :--- | :--- | :--- |
-| **`Http`** | Enrutamiento Slim 4, lectura de PSR-7 `ServerRequest`, middleware de Auth/RBAC, serialización de respuestas y errores **RFC 9457**. | No contiene SQL ni lógica de negocio; invoca exclusivamente casos de uso de `Application`. |
-| **`Application`** | Casos de uso (`RegistrarRecurso`, `BuscarRecursos`, `ImportarXml`, `ExportarFormato`), normalización defensiva de campos opcionales, transformadores **JSON ↔ XML / JSON-LD / CSV**. | Depende de interfaces en `Domain`, nunca de detalles PDO o drivers físicos. |
-| **`Domain`** | Modelos centrales, enums (`TipoRecurso`, `EstadoRecurso`, `RolAutor`), `MediaStorageInterface`, `ResourceValidatorInterface`. | Cero dependencias de framework, HTTP o PDO. |
-| **`Infrastructure`** | Implementaciones concretas: `PdoResourceRepository`, `PdoQueryCatalogRepository`, `OpisJsonSchemaValidator`, `HardenedXmlParser`, drivers `LocalMountStorage` / `S3CompatibleStorage` / `RemoteHttpMediaStorage`. | Único lugar autorizado para ejecutar SQL (siempre con PDO preparado) o E/S de red/disco. |
+| **`Http`** | Rutas Slim 4, validación de cabeceras, middleware Auth/RBAC, respuestas JSON/XML/CSV/HTML y errores **RFC 9457**. | No ejecuta SQL ni lógica de adaptación; delega en `Application`. |
+| **`Application`** | Orquestación del pipeline **Staging → Adaptador versionado → Validación → Tolerant Reader / Cuarentena → Reconciliación**, *replay* de cuarentena y generadores de reportes/XML. | Depende de interfaces en `Domain` (nunca de PDO concreto ni de `MockSources`). |
+| **`Domain`** | Entidades académicas, `SourceOfTruthPolicy`, `ContractAdapterInterface`, `ArchiveStorageInterface`, `SourceHttpClientInterface`. | Cero dependencias de framework o infraestructura. |
+| **`Infrastructure`** | `PdoIngestionRepository`, `PdoAcademicQueryRepository`, `OpisJsonSchemaValidator`, `HardenedXmlParser`, `HttpSourceClient` (PSR-18/Guzzle), drivers `ArchiveStorage`. | Único punto con SQL preparado PDO y llamadas HTTP/disco. |
+| **`MockSources`** | Endpoints HTTP reales servidos bajo `/mock/...` que simulan **Admisión v1**, **Matrícula v1**, **LMS v1** y **LMS v2** (con casos de *drift* y registros *breaking* configurables para demos). | Aislado de `Application`: el integrador lo consume exclusivamente por HTTP usando `EXTERNAL_API_BASE_URL`. |
 
-El frontend **React + TypeScript (Vite)** consume exclusivamente `/api/v1/*` vía `fetch` tipado, manteniendo separación total respecto a MySQL y al almacenamiento físico.
+### Desacoplamiento Cliente HTTP vs. Simulador
+El servicio `HttpSourceClient` realiza peticiones HTTP reales hacia la URL configurada en `sistemas_fuente.endpoint_base` / `EXTERNAL_API_BASE_URL`. Aunque el simulador `/mock/*` reside dentro del mismo contenedor backend para simplificar el despliegue en el VPS, **migrar una fuente hacia una API universitaria real solo requiere cambiar su URL y credenciales de origen**, sin modificar adaptadores ni casos de uso.
 
 ---
 
-## 3. Almacenamiento Multimedia Desacoplado (Caso Base Obligatorio)
+## 3. Almacenamiento Desacoplado (`ArchiveStorageInterface`) como Caso Base
 
-Dado que los archivos reales (libros PDF, fotografías de alta resolución, videos, audios y documentos) residen en **un disco/montaje distinto en el mismo servidor o en un servidor/servicio completamente separado**, el sistema **prohíbe almacenar rutas del sistema operativo o URLs absolutas fijas** dentro de `recursos`.
+Para respaldar **snapshots crudos de lotes de ingesta** (auditoría de payloads externos tal como llegaron) y **reportes/actas oficiales archivados** (`json`, `xml`, `csv`, `html`) sin atar la base de datos a un disco específico, se mantiene una abstracción obligatoria de almacenamiento externo:
 
-### 3.1 Modelo de Referencia en Base de Datos
-- Tabla `almacenamientos`: registra perfiles activos (`codigo`, `driver`, `base_uri`, `config_json`).
-- Tabla `recursos`: almacena únicamente `almacenamiento_id`, `storage_key` (ej. `videos/2026/0193a7b2-simposio.mp4`), `mime_type`, `tamano_bytes` y `checksum_sha256`.
+- **Tabla `almacenamientos`**: perfiles configurables (`codigo`, `driver`, `base_uri`, `config_json`).
+- **Tablas `ingesta_lotes` y `reportes_archivados`**: guardan únicamente `almacenamiento_id`, `storage_key` lógica (ej. `lotes/2026-12/lms-v2-uuid.json` o `reportes/2026/kardex-2024-0198.xml`), `mime_type`, `tamano_bytes` y `checksum_sha256`.
 
-### 3.2 Contrato `MediaStorageInterface` y Drivers Base
-
-```php
-interface MediaStorageInterface
-{
-    public function put(string $storageKey, string $localTempPath, string $mimeType): StoredObjectMeta;
-    public function exists(string $storageKey): bool;
-    public function getStream(string $storageKey, ?int $offset = null, ?int $length = null): MediaStreamResult;
-    public function resolveDownloadStrategy(string $storageKey, string $mimeType): DownloadStrategy;
-    public function delete(string $storageKey): void;
-    public function healthCheck(): StorageHealthStatus;
-}
-```
-
-Un `StorageRegistry` instancia dinámicamente el driver según `almacenamientos.driver` + credenciales inyectadas por entorno:
-
-1. **`LocalMountStorage` (`local_mount`)**:
-   - Caso base cuando los binarios viven en **otro disco, partición o montaje NFS/SMB** del VPS (ej. `base_uri = "/mnt/acervo-disco2"` montado en el contenedor PHP únicamente en ese punto, fuera de `public/`).
-   - Implementa `stream_range` en PHP (`206 Partial Content`, cabeceras `Accept-Ranges: bytes`, `Content-Range`) para reproducción fluida de video y audio.
-2. **`S3CompatibleStorage` (`s3_compatible`)**:
-   - Caso base para **almacenamiento en otro servidor o nube** (MinIO en servidor dedicado, Cloudflare R2, AWS S3, Backblaze B2).
-   - `resolveDownloadStrategy` puede emitir **URL prefirmada efímera (redirect `302` seguro)** o hacer proxy por stream cuando el bucket es privado.
-3. **`RemoteHttpMediaStorage` (`remote_http`)**:
-   - Caso base para un **servidor de medios HTTP separado** en la red privada o pública de la institución (`base_uri = "https://media.institucion.tld/vault"`), con firma HMAC o token de servicio configurado fuera de BD.
-
-### 3.3 Secuencia de Descarga y Streaming Desacoplado
+### Drivers Previstos
+1. **`LocalMountArchiveStorage` (`local_mount`)**: disco, partición o montaje NFS/SMB distinto en el mismo host (`base_uri = "/mnt/acervo-archivos"`, fuera de `public/`).
+2. **`S3CompatibleArchiveStorage` (`s3_compatible`)**: almacenamiento remoto en otro servidor o proveedor (MinIO, Cloudflare R2, AWS S3) con URL prefirmada o descarga vía stream.
+3. **`RemoteHttpArchiveStorage` (`remote_http`)**: servidor HTTP de archivos separado en red institucional con autenticación por firma/token en variables de entorno.
 
 ```mermaid
 sequenceDiagram
-    participant C as Cliente / Reproductor
-    participant P as Proxy Caddy/Nginx
-    participant A as Backend Slim 4
-    participant DB as MySQL 8.4
-    participant S as MediaStorage Driver (LocalMount / S3 / RemoteHTTP)
+    participant Op as Operador / API
+    participant App as UseCase Sync / Reporte
+    participant DB as MySQL 8.4 (PDO)
+    participant Arch as ArchiveStorage Driver (LocalMount / S3 / RemoteHTTP)
 
-    C->>P: GET /api/v1/recursos/{uuid}/media (Range: bytes=0-1048575)
-    P->>A: Reenvía solicitud
-    A->>DB: Consulta metadatos y perfil almacenamiento_id (PDO)
-    DB-->>A: storage_key, mime_type, driver, base_uri
-    A->>S: resolveDownloadStrategy(storage_key)
-    alt Driver local_mount o proxy privado
-        A->>S: getStream(storage_key, offset, length)
-        S-->>A: Flujo de bytes
-        A-->>C: HTTP 206 Partial Content + X-Content-Type-Options: nosniff
-    else Driver s3_compatible o remote_http con firma
-        A->>S: Generar URL firmada temporal
-        S-->>A: URL efímera
-        A-->>C: HTTP 302 Found hacia servidor de medios
-    end
+    Op->>App: Ejecuta sincronización o solicita archivar Kardex XML/JSON
+    App->>DB: Registra lote/consulta académica (transacción PDO)
+    App->>Arch: put(storage_key, contenido, mime_type)
+    Arch-->>App: checksum_sha256 + tamano_bytes
+    App->>DB: Persiste almacenamiento_id + storage_key + checksum_sha256
+    App-->>Op: Retorna respuesta JSON / metadatos del reporte archivado
 ```
 
 ---
 
-## 4. Contrato Preliminar de API REST (`/api/v1`)
+## 4. Contrato Preliminar de API REST (`/api/v1` y `/mock/*`)
 
 | Método y Ruta | Acceso | Propósito |
 | :--- | :--- | :--- |
-| `GET /api/v1/health` | Público | Estado de API, conexión MySQL 8.4 y `healthCheck()` del almacenamiento predeterminado |
-| `POST /api/v1/auth/login` / `POST /api/v1/auth/logout` | Público / Auth | Inicio/cierre de sesión con cookie `HttpOnly` (Argon2id) |
-| `GET /api/v1/recursos` | Público | Búsqueda paginada y facetada (`q`, `tipo`, `autor`, `coleccion`, `etiqueta`, `isbn`, `licencia`, `idioma`, `duracion_min`, `duracion_max`, `camara`) |
-| `GET /api/v1/recursos/{uuid}` | Público (`publicado`) / Auth | Ficha JSON canónica completa |
-| `GET /api/v1/recursos/{uuid}/media` | Público (`publicado`) / Auth | Descarga o streaming `HTTP Range` desde el storage desacoplado |
-| `GET /api/v1/recursos/{uuid}/export?format=xml\|json\|jsonld` | Público (`publicado`) | Exportación en formato estándar (XML Dublin Core, JSON, JSON-LD) |
-| `GET /api/v1/recursos/{uuid}/ficha.html` | Público (`publicado`) | Ficha HTML imprimible generada en PHP con `htmlspecialchars` estricto |
-| `GET /api/v1/export/catalogo.csv` | Público (solo `publicado`) / Auth | Exportación tabular CSV segura |
-| `GET /api/v1/reportes/idiomas` | Público / Auth | Analítica agregada mediante consulta `JSON_TABLE` |
-| `GET /api/v1/autores`, `/colecciones`, `/etiquetas` | Público | Catálogos normalizados para filtros y facetas |
-| `POST /api/v1/recursos`, `PUT /api/v1/recursos/{uuid}`, `DELETE` | `curador`, `admin` | Alta, edición y archivado/eliminación previa validación Draft 2020-12 |
-| `POST /api/v1/recursos/{uuid}/media` | `curador`, `admin` | Carga multipart real (`finfo`, SHA-256) hacia el almacenamiento asignado |
-| `POST /api/v1/import/xml` | `curador`, `admin` | Importación segura XML externo (anti-XXE + XSD + JSON Schema + PDO) |
-| `GET/POST/PUT /api/v1/almacenamientos` | `admin` | Configuración y prueba de conectividad de perfiles locales/remotos |
+| `GET /api/v1/health` | Público | Estado de API, conexión MySQL 8.4 y `healthCheck()` de `ArchiveStorageInterface` |
+| `POST /api/v1/auth/login` / `POST /api/v1/auth/logout` | Público / Auth | Sesión con cookie `HttpOnly` (Argon2id) |
+| `GET /mock/admision/v1/estudiantes` | Público *(simulador)* | Respuesta JSON simulada de Admisión v1 |
+| `GET /mock/matricula/v1/asignaturas` y `/inscripciones` | Público *(simulador)* | Respuestas JSON simuladas de Matrícula v1 |
+| `GET /mock/lms/v1/calificaciones` y `/mock/lms/v2/calificaciones` | Público *(simulador)* | Respuestas `v1` y `v2` (con cambio de escala, renombre, campos aditivos y opcionalmente `?incluir_rotos=1`) |
+| `POST /api/v1/ingesta/sincronizar` | `operador_integracion`, `admin` | Consume una fuente vía HTTP, archiva snapshot crudo y ejecuta el pipeline de 3 capas |
+| `POST /api/v1/ingesta/webhook/{fuente}` | `operador_integracion`, `admin` | Ingesta *push* directa de payloads JSON externos |
+| `GET /api/v1/ingesta/lotes` y `/eventos` | `operador_integracion`, `admin` | Consulta de lotes, alertas `drift_advertencia` y registros en `cuarentena` |
+| `POST /api/v1/ingesta/eventos/{id}/replay` | `operador_integracion`, `admin` | Reprocesa un evento desde `payload_raw_json` tras corregir contrato o adaptador |
+| `GET /api/v1/academico/estudiantes/{carnet}/kardex` | `consulta` *(y superiores)* | Reporte JSON consolidado de kardex del estudiante |
+| `GET /api/v1/academico/estudiantes/{carnet}/kardex.html` | `consulta` | Ficha imprimible HTML generada en PHP con `htmlspecialchars` estricto |
+| `GET /api/v1/academico/consultas/becas`, `/competencias`, `/buscar` | `consulta` | Consultas indexadas (`VIRTUAL`, Multivaluado `MEMBER OF` y `FULLTEXT`) |
+| `GET /api/v1/academico/reportes/rendimiento-evaluaciones` | `consulta` | Analítica con `JSON_TABLE` por tipo de evaluación, asignatura y período |
+| `GET /api/v1/academico/calificaciones/{id}/historial` | `consulta` | Historial inmutable de rectificaciones de nota |
+| `GET /api/v1/export/acta` (`?format=json\|xml\|csv`) | `consulta` | Exportación estándar de acta académica (XML XSD, JSON o CSV seguro) |
+| `POST /api/v1/import/acta-xml` | `operador_integracion`, `admin` | Importación segura de acta XML externa (anti-XXE + XSD + Draft 2020-12 + PDO) |
+| `POST /api/v1/reportes/archivar` y `GET /api/v1/reportes/{uuid}/descargar` | `operador_integracion`, `admin` | Genera, archiva y descarga reportes desde `ArchiveStorageInterface` |
+| `GET/POST/PUT /api/v1/sistemas-fuente` y `/almacenamientos` | `admin` | Gestión de fuentes, precedencias y perfiles de almacenamiento local/remoto |
 
 ---
 
 ## 5. Topología de Despliegue en VPS (Docker Compose)
 
-1. **`proxy` (Caddy 2 o Nginx)**: Terminación HTTPS/TLS automática con Let's Encrypt sobre el dominio institucional, sirve el build estático de React (`frontend/dist`) y hace proxy reverso de `/api/v1/*` hacia PHP-FPM, con `client_max_body_size` acorde a cargas multimedia.
-2. **`api` (PHP 8.4-FPM)**: Contiene el código Slim 4, `schemas/` y extensiones requeridas (`pdo_mysql`, `dom`, `libxml`, `fileinfo`, `json`, `mbstring`). Monta el disco/volumen externo de medios únicamente cuando existen perfiles `local_mount`.
-3. **`db` (MySQL 8.4 LTS)**: Red interna Docker aislada (puerto `3306` no expuesto a Internet), volumen persistente dedicado para datos InnoDB (`mysql_data`).
+1. **`proxy` (Caddy 2 o Nginx)**: TLS automático Let's Encrypt sobre el dominio del VPS, sirve la SPA React compilada (`frontend/dist`) y enruta `/api/v1/*` y `/mock/*` hacia PHP-FPM.
+2. **`api` (PHP 8.4-FPM)**: Ejecuta Slim 4 + `schemas/` + `MockSources`, con extensiones `pdo_mysql`, `dom`, `libxml`, `fileinfo`, `json`, `mbstring` y montaje del volumen externo cuando se usa `local_mount`.
+3. **`db` (MySQL 8.4 LTS)**: Red interna Docker sin exposición pública del puerto `3306`, volumen persistente InnoDB (`mysql_data`).
 
-### Estrategia de Respaldos en Producción
-- **Base de datos**: Dump consistente diario (`mysqldump --single-transaction --routines --triggers`) cifrado y rotado fuera del VPS.
-- **Almacenamiento multimedia**: Sincronización incremental (`rclone` / `rsync` según driver) independiente de la BD, verificable mediante `checksum_sha256` almacenado en `recursos`.
+### Estrategia de Respaldos
+- **MySQL 8.4**: respaldo diario consistente (`mysqldump --single-transaction --routines --triggers`) cifrado fuera del VPS.
+- **Almacenamiento desacoplado**: sincronización incremental independiente (`rsync` / `rclone`), verificable con `checksum_sha256` guardado en `ingesta_lotes` y `reportes_archivados`.

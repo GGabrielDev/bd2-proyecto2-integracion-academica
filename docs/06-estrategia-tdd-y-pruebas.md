@@ -1,25 +1,27 @@
 # 06 — Estrategia TDD y Matriz de Pruebas en 4 Niveles
 
-Este documento responde al **Requisito Técnico Común H** y establece el esquema obligatorio de **Desarrollo Guiado por Pruebas (TDD)** en **4 niveles de integración**.
+Este documento responde al **Requisito Técnico Común H** y fija el esquema obligatorio de **Desarrollo Guiado por Pruebas (TDD)** en **4 niveles de integración**.
 
-> **Alcance de la fase actual:** En esta fase de *Diseño Inicial* **no se escribe código de pruebas ni implementación todavía**. Este documento delimita las reglas TDD, la taxonomía de datos de prueba y la **matriz cuantitativa inicial** (qué componentes deben contar con qué niveles y cantidades mínimas de pruebas) que gobernarán las fases de desarrollo.
+> **Alcance de la fase actual:** En esta fase de *Diseño Inicial* **todavía no se escribe código de pruebas ni implementación**. Este documento justifica la integración de TDD en cada componente, define los fixtures requeridos y delimita la **matriz cuantitativa inicial** de pruebas por módulo y nivel.
 
 ---
 
-## 1. Justificación de TDD (Red → Green → Refactor) en Cada Componente
+## 1. Justificación de TDD (Red → Green → Refactor) por Componente
 
-Adoptar TDD centrado en **Backend y Base de Datos** (sin requerir pruebas unitarias obligatorias en la interfaz React) garantiza rigor técnico tanto para la evaluación académica como para la estabilidad en producción:
+Aplicamos TDD estricto en **Backend y Base de Datos** (sin requerir pruebas unitarias en componentes visuales React) por razones directas de diseño:
 
-1. **Contratos JSON Schema Draft 2020-12 y XSD (Requisitos A y B)**:
-   - *Por qué TDD:* Los esquemas declarativos fallan silenciosamente si una regla `if/then`, `additionalProperties` o patrón regex queda permisivo. Escribir primero los casos **válidos, inválidos y límite** (*Red*) fuerza a que cada regla del esquema demuestre que rechaza exactamente lo incorrecto antes de integrarlo (*Green*).
-2. **Transformación JSON ↔ XML y Defensa Anti-XXE (Requisitos F y G)**:
-   - *Por qué TDD:* Los ataques XXE, *Billion Laughs* y errores de pérdida de campos opcionales al convertir JSON ↔ XML son regresiones críticas. Probar primero con payloads maliciosos y documentos con campos opcionales ausentes garantiza que la seguridad y el mapeo bidireccional sean verificables de forma determinista.
-3. **Repositorios PDO y Consultas SQL + JSON en MySQL 8.4 (Requisitos D, E y G)**:
-   - *Por qué TDD:* Las columnas `VIRTUAL`, el índice multivaluado `ARRAY` y `JSON_TABLE` tienen reglas estrictas de `CAST` y tipos en MySQL 8.4. Ejecutar primero pruebas de integración contra **MySQL 8.4 real** (incluyendo aserciones sobre `EXPLAIN`) evita escribir consultas que parezcan funcionar con datos pequeños pero caigan en *full table scans* o rompan restricciones `CHECK`/`FK`.
-4. **`MediaStorageInterface` Desacoplado**:
-   - *Por qué TDD:* Al depender de almacenamiento externo o discos separados, probar primero contra el contrato (`LocalMountStorage` en ruta temporal y doubles/adaptadores para S3/HTTP remoto) asegura que nunca se filtren rutas absolutas ni fallen descargas `HTTP Range`.
-5. **Controladores HTTP Slim 4 y Errores RFC 9457 (Requisito C y G)**:
-   - *Por qué TDD:* Garantiza códigos de estado exactos (`200`, `201`, `206`, `400`, `401`, `403`, `422`), escapado HTML en salidas PHP y ausencia de fugas de trazas internas antes de conectar el frontend React.
+1. **Contratos JSON Schema Draft 2020-12 (Requisitos A y B)**:
+   - *Por qué TDD:* Un contrato permisivo deja pasar datos corruptos hacia las columnas `VIRTUAL` o rompe el reporte JSON. Escribir primero los casos **válidos, inválidos y límite** (*Red*) verifica que `opis/json-schema` rechace exactamente cada violación antes de implementar los casos de uso (*Green*).
+2. **Adaptadores Versionados (`v1`/`v2`), Tolerant Reader y Cuarentena (Manejo de Cambios)**:
+   - *Por qué TDD:* La conversión de escalas (`0–100` → `0–10`), la absorción de atributos desconocidos en `ext` y el aislamiento por registro sin abortar el lote son lógica pura de transformación donde los errores silenciosos son fáciles. Probar primero `lms-v1`, `lms-v2` con *drift* y lotes mixtos (válidos + *breaking*) garantiza determinismo total.
+3. **Intercambio XML/XSD y Blindaje Anti-XXE (Requisitos F y G)**:
+   - *Por qué TDD:* Las vulnerabilidades XXE, *Billion Laughs* y fallos de mapeo de campos opcionales deben demostrarse con payloads hostiles desde el minuto cero antes de exponer `/api/v1/import/acta-xml`.
+4. **Reconciliación UPSERT, Source of Truth e Historial de Calificaciones (Requisitos D y G)**:
+   - *Por qué TDD:* Garantizar idempotencia ante re-sincronizaciones, proteger atributos de `admision` frente a actualizaciones de `lms`, y registrar filas en `calificacion_historial` en transacciones atómicas requiere probar contra **MySQL 8.4 real** desde la fase de persistencia.
+5. **Consultas SQL+JSON e Índices en MySQL 8.4 (Requisito E)**:
+   - *Por qué TDD:* Los índices sobre columnas `VIRTUAL`, el índice multivaluado `ARRAY` y `JSON_TABLE` exigen concordancia exacta de tipos y `CAST`. Incluir aserciones sobre `EXPLAIN FORMAT=JSON` en pruebas de integración evita degradación a *full table scans*.
+6. **`ArchiveStorageInterface` y Endpoints Slim RFC 9457 (Requisitos C y G)**:
+   - *Por qué TDD:* Verifica que nunca se filtren rutas del SO, que `finfo`/SHA-256 validen cada archivo archivado y que todo error HTTP devuelva `application/problem+json` sin *stack traces*.
 
 ---
 
@@ -29,8 +31,8 @@ Adoptar TDD centrado en **Backend y Base de Datos** (sin requerir pruebas unitar
 flowchart TB
     N4["Nivel 4: Aceptación y E2E (10 escenarios críticos / Playwright + API)"]
     N3["Nivel 3: Smoke Tests Post-Deploy (8 checks HTTP/CLI menores a 30s)"]
-    N2["Nivel 2: Integración Real MySQL 8.4 + Slim + Storage (44 casos)"]
-    N1["Nivel 1: Unitarias PHPUnit 11 sin BD ni Red (82 casos)"]
+    N2["Nivel 2: Integración Real MySQL 8.4 + Slim + ArchiveStorage (48 casos)"]
+    N1["Nivel 1: Unitarias PHPUnit 11 sin BD ni Red (84 casos)"]
     N1 --> N2 --> N3 --> N4
 ```
 
@@ -38,46 +40,47 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | **1. Unitarias** | PHPUnit 11 | PHP en memoria (sin MySQL ni red) | En cada ciclo Red-Green-Refactor (`<5s`) |
 | **2. Integración** | PHPUnit 11 + MySQL 8.4 LTS | Contenedor efímero MySQL 8.4 + Slim in-process + disco temporal | Antes de cada commit/PR de Backend o BD (`<45s`) |
-| **3. Smoke Tests** | Script PHP/Bash HTTP + CLI | Stack Docker Compose levantado (local y VPS tras desplegar) | Post-build y post-deploy en VPS (`<30s`) |
-| **4. Aceptación / E2E** | Playwright (navegador mínimo crítico) + Suite Aceptación API | Docker Compose completo (Proxy + React + Slim + MySQL 8.4) | Cierre de fase y previo a entrega/producción |
+| **3. Smoke Tests** | Script PHP/Bash HTTP + CLI | Stack Docker Compose levantado (local y VPS post-deploy) | Post-build y post-deploy en VPS (`<30s`) |
+| **4. Aceptación / E2E** | Playwright (mínimo crítico) + Suite Aceptación API | Docker Compose completo (Proxy + React + Slim + MySQL 8.4) | Cierre de fase y previo a entrega/producción |
 
 ---
 
 ## 3. Matriz Cuantitativa de Presupuesto Inicial de Pruebas
 
-La siguiente tabla delimita **qué partes del desarrollo llevan qué niveles y cuántas pruebas mínimas** (desglosadas en casos **válidos**, **inválidos** y **límite**):
+La siguiente matriz delimita **qué partes del sistema llevan qué niveles y cuántas pruebas mínimas** (desglosadas en casos **válidos**, **inválidos** y **límite**):
 
 | Módulo / Sección del Sistema | Nivel 1: Unitarias | Nivel 2: Integración | Nivel 3: Smoke | Nivel 4: Aceptación / E2E | Criterio Clave de Verificación |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **1. Validadores JSON Schema (5 tipos + canónico)** | **20** *(5V / 10I / 5L)* | — | — | — | Valida cada tipo (`libro`, `fotografia`, `video`, `audio`, `documento`), rechaza tipos erróneos/faltantes/`additionalProperties` y verifica bordes. |
-| **2. Validador XSD + Defensa Anti-XXE / Depth** | **10** *(2V / 5I / 3L)* | — | — | — | Bloquea `<!DOCTYPE`, `<!ENTITY`, Billion Laughs, payload `>2MB`, XML malformado y mezcla de tipo inválida. |
-| **3. Transformadores JSON ↔ XML / JSON-LD / CSV** | **14** *(6V / 4I / 4L)* | — | — | — | Round-trip sin pérdida de datos, manejo de opcionales ausentes, neutralización de inyección de fórmulas CSV. |
-| **4. DTOs y Procesamiento Defensivo PHP** | **12** *(5V / 3I / 4L)* | — | — | — | Manejo de opcionales (`??`), ausencia de warnings PHP 8.4, normalización de slugs/fechas/UUIDs. |
-| **5. `MediaStorage` (Claves, MIME `finfo`, `Range`)** | **12** *(4V / 4I / 4L)* | **6** *(3V / 2I / 1L)* | — | — | Rechaza MIME falsificado, calcula SHA-256, lee disco separado (`LocalMount`) y soporta offsets `206` y drivers remotos. |
-| **6. Seguridad (Argon2id, RBAC, Escapado HTML, RFC 9457)** | **14** *(5V / 6I / 3L)* | — | — | — | Escapado `<script>` en ficha HTML, verificación Argon2id, bloqueo de roles no autorizados, formato `problem+json`. |
-| **7. DDL MySQL 8.4, Constraints `FK` / `CHECK` / `UNIQUE`** | — | **8** *(3V / 4I / 1L)* | — | — | Rechazo de JSON no-objeto, ausencia de `schema_version`, ISBN duplicado y protección `ON DELETE RESTRICT`. |
-| **8. Repositorios PDO CRUD + Transacciones `N:M`** | — | **10** *(5V / 3I / 2L)* | — | — | Alta/edición atómica de recurso + autores/colecciones/etiquetas y rollback completo ante fallo parcial. |
-| **9. Consultas SQL+JSON (`VIRTUAL`, Multivaluado, `FULLTEXT`, `JSON_TABLE`)** | — | **10** *(6V / 0I / 4L)* | — | — | Exactitud de las 6 consultas del catálogo + aserciones `EXPLAIN` confirmando uso de índices y cero *table scans* indebidos. |
-| **10. API HTTP Slim 4 In-Process** | — | **10** *(4V / 4I / 2L)* | — | — | Flujo completo HTTP sin red: `201`, `422`, `401`, `403`, carga multipart, importación XML y exportación XML/JSON/CSV. |
-| **11. Infraestructura, Salud y Guardias Post-Deploy** | — | — | **8** *(6V / 1I / 1L)* | — | `/api/v1/health` (API+MySQL+Storage), SPA 200, catálogo público, `401` sin auth, export XML, rango `206`, `nosniff`. |
-| **12. Flujos Críticos Usuario y Admin (Docker + Browser)** | — | — | — | **10** *(6V / 3I / 1L)* | Búsqueda/filtros en React, reproducción desde storage desacoplado, login admin, alta válida/inválida, import XML, ficha HTML escapada. |
-| **TOTAL MÍNIMO GARANTIZADO** | **82** | **44** | **8** | **10** | **144 casos/verificaciones automatizadas en los 4 niveles** |
+| **1. Validadores JSON Schema (`sources/` + `canonical/` + `reporte_kardex`)** | **20** *(6V / 10I / 4L)* | — | — | — | Valida `admision-v1`, `matricula-v1`, `lms-v1/v2`, perfiles, detalle de calificación y reporte Kardex; rechaza tipos rotos, faltantes y rangos inválidos. |
+| **2. Adaptadores Versionados (`v1`/`v2`), Tolerant Reader (`ext`) y Drift** | **16** *(5V / 5I / 6L)* | — | — | — | Mapea `v1` y `v2` al mismo canónico, convierte escalas `0–100`→`0–10`, absorbe aditivos en `ext` con alerta y aísla *breaking* para cuarentena. |
+| **3. Validador XSD (`acta-academica.xsd`) + Blindaje Anti-XXE / Depth** | **10** *(2V / 5I / 3L)* | — | — | — | Bloquea `<!DOCTYPE`, `<!ENTITY`, *Billion Laughs*, payload `>2MiB`, profundidad `>25` y XML inválido contra XSD. |
+| **4. Transformadores JSON ↔ XML / CSV y Reportes Kardex** | **12** *(5V / 3I / 4L)* | — | — | — | Round-trip acta JSON↔XML sin pérdida, cálculo de promedio ponderado, opcionales ausentes y neutralización de inyección CSV. |
+| **5. Lógica de Reconciliación (*Source of Truth* y Escalas)** | **12** *(5V / 4I / 3L)* | — | — | — | Reglas de precedencia (`admision` vs `lms`), detección de cambio de nota para historial y manejo determinista de bordes `0` y `10`. |
+| **6. `ArchiveStorage` Claves/MIME y Seguridad (`Argon2id`, RBAC, HTML, RFC 9457)** | **14** *(5V / 6I / 3L)* | — | — | — | Validación `finfo`, cálculo `SHA-256`, escapado `<script>` en HTML PHP, verificación Argon2id, bloqueo RBAC y formato `problem+json`. |
+| **7. Esquema MySQL 8.4 DDL, Constraints `FK` / `CHECK` / `UNIQUE`** | — | **8** *(3V / 4I / 1L)* | — | — | Rechazo de JSON no-objeto, ausencia `schema_version`, `nota_final > 10`, duplicado natural y restricciones `FK`. |
+| **8. Repositorios PDO: Staging, UPSERT, Source of Truth, Historial y Replay** | — | **12** *(6V / 4I / 2L)* | — | — | Idempotencia al re-sincronizar, preservación de `payload_raw_json`, inserción en `calificacion_historial` al rectificar nota y *replay* de cuarentena. |
+| **9. Consultas SQL+JSON (Kardex, `VIRTUAL`, Multivaluado, `FULLTEXT`, `JSON_TABLE`, Drift)** | — | **10** *(6V / 0I / 4L)* | — | — | Exactitud de las 6 consultas académicas + aserciones `EXPLAIN` confirmando uso de índices y cero *table scans* indebidos. |
+| **10. Drivers `ArchiveStorage` (`LocalMount` + Adaptadores Remotos S3/HTTP)** | — | **6** *(3V / 2I / 1L)* | — | — | Escritura/lectura/verificación `SHA-256` en disco separado temporal y comportamiento de drivers remotos sin rutas absolutas en BD. |
+| **11. Endpoints HTTP Slim 4 In-Process (Sync `/mock/*`, Cuarentena, Kardex, XML/CSV/HTML)** | — | **12** *(5V / 5I / 2L)* | — | — | Consumo HTTP del simulador multi-endpoint, flujo completo con lote mixto (válidos + cuarentena), importación XML y códigos RFC 9457. |
+| **12. Infraestructura, Salud y Guardias Post-Deploy** | — | — | **8** *(6V / 1I / 1L)* | — | `/api/v1/health` (API+MySQL+Storage), `/mock/*` activo, SPA `200`, Kardex público, `401` sin auth en sincronización, export XML y cabeceras `nosniff`. |
+| **13. Flujos Críticos E2E en Docker Compose (API + Playwright Mínimo)** | — | — | — | **10** *(6V / 3I / 1L)* | Sincronización `Admisión + Matrícula + LMS v1/v2`, alerta *drift* y *replay* cuarentena en UI, Kardex JSON y HTML escapado, rectificación de nota, import XML vs XXE, archivado reporte. |
+| **TOTAL MÍNIMO GARANTIZADO** | **84** | **48** | **8** | **10** | **150 casos/verificaciones automatizadas en los 4 niveles** |
 
 *(Nomenclatura: **V** = Casos Válidos, **I** = Casos Inválidos/Seguridad, **L** = Casos Límite).*
 
 ### Metas de Cobertura (Code Coverage) en Backend
-- **`Domain/` + Validadores JSON/XSD + Transformadores + Seguridad**: **≥ 85% de líneas** (y **100%** en rutas críticas anti-XXE y validadores de esquema).
-- **`Infrastructure/Repositories/`**: cubierto vía **Nivel 2 (Integración con MySQL 8.4 real)**.
-- **Frontend React**: sin presupuesto de pruebas unitarias; validado mediante verificación de tipos TypeScript (`tsc --noEmit`), build (`vite build`) y **Nivel 4 (Playwright)** en flujos críticos.
+- **`Domain/` + Adaptadores `v1`/`v2` + Validadores JSON/XSD + Transformadores + Seguridad**: **≥ 85% de líneas** (y **100%** en rutas críticas anti-XXE y validadores de esquema).
+- **`Infrastructure/Repositories/`**: cubierto mediante **Nivel 2 (Integración contra MySQL 8.4 real)**.
+- **Frontend React**: sin presupuesto de pruebas unitarias; validado con `tsc --noEmit`, `vite build` y **Nivel 4 (Playwright)** en flujos críticos.
 
 ---
 
 ## 4. Taxonomía de Fixtures y Datos de Prueba (Requisito H)
 
-Durante las Fases 1 y 2 se materializará el directorio `tests/Fixtures/` con:
-1. **Fixtures Válidos (5 tipos)**: 1 documento canónico + `metadatos_json` completo por cada tipo (`libro`, `fotografia`, `video`, `audio`, `documento`), más sus equivalentes XML válidos.
-2. **Fixtures Inválidos**: JSON sin campos obligatorios, tipos erróneos, `additionalProperties` prohibidas, ISBN/UUID malformado, XML sin concordancia con `tipo`, archivo `.php` renombrado como `.jpg`.
-3. **Fixtures Límite**: opcionales omitidos, listas al mínimo (`1` idioma) y al máximo (`15` idiomas / `255` caracteres Unicode con diacríticos), `duracion_segundos = 1`, rango `Range: bytes=0-0`.
-4. **Payloads Maliciosos de Seguridad**: XML con `<!DOCTYPE` apuntando a `/etc/passwd` (XXE clásico), expansión de entidades (*Billion Laughs*), intentos SQLi en búsqueda/ordenamiento, `<script>alert(1)</script>` en título/descripción y fórmulas `=CMD(...)` en campos exportables a CSV.
+Durante las Fases 1 y 2 se creará `tests/Fixtures/` con:
+1. **Fixtures Válidos**: respuestas completas de `admision-v1`, `matricula-v1`, `lms-v1`, `lms-v2` y actas XML válidas.
+2. **Fixtures de Evolución y Conflicto**: payload `lms-v2` con campo aditivo nuevo (`proctoring_score`), lote mixto con 1 registro *breaking* para probar aislamiento en cuarentena, intento de sobrescritura de datos de `admision` desde `lms` y rectificación posterior de nota.
+3. **Fixtures Inválidos y Límite**: notas fuera de rango, ausencia de `carnet`, escalas desconocidas, opcionales omitidos (`beca` ausente), conversión límite `0/100` y `100/100`, Unicode/diacríticos.
+4. **Payloads Maliciosos**: XML con `<!DOCTYPE` / `<!ENTITY` (*XXE* y *Billion Laughs*), intentos SQLi en filtros, `<script>` en observaciones/nombres y fórmulas `=CMD(...)` para exportación CSV.
 
-> **Evidencia académica (Requisito H):** La suite de pruebas generará reportes claros (salida PHPUnit / JUnit + documento de evidencias en Fase 5) mostrando para cada caso clave **entrada, resultado esperado y resultado obtenido**.
+> **Evidencia académica (Requisito H):** Cada corrida generará reporte claro detallando entrada, resultado esperado y resultado obtenido para casos válidos, inválidos y límite.

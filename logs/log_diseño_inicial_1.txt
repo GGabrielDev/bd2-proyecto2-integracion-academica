@@ -1,0 +1,290 @@
+> /grill-me Tengo que crear el planteamiento de mi segundo Proyecto de base de datos. Para ser precisos, necesito crear un documento inicial detallando
+  toda la implementacion. De preferencia crea un nuevo repositorio de Github (usa mis credenciales `gh` y si no puedes crearlo directamente hazme saber) en
+  la cual el README sea este planteamiento, esta seria la fase de "Diseño inicial". Te voy a adicionar una lista de "Requisitos tecnicos comunes" pero esta
+  no es para que tu organizes uno a uno el proyecto de esta forma, sin embargo es para que interactues conmigo en el planteamiento y delimitacion esperadas
+  que este proyecto debe cubrir como set de instrucciones. El README tendra las definiciones basicas y redirigira a archivos dentro de la carpeta `docs/`
+  que el desarrollo agentico utilizara como guardrails. La idea de esta sesion de grilling es probar mi entendimiento de los requerimientos, consultarme el
+  alcance de el proyecto que deseamos mas alla de un MVP, el modelo de base de datos preliminar, el documento JSON propuesto y la arquitectura prevista.
+
+  El requerimiento base del proyecto es el siguiente:
+  - Formato o énfasis: JSON / modelado documental.
+  - Situación: Una institución administra libros, fotografías, videos, audios y documentos relacionados con autores, colecciones y etiquetas.
+  - Alcance esperado (MVP): Diseñar documentos JSON para los metadatos; validar su estructura; justificar qué información se almacena embebida y cuál se
+  referencia; persistir metadatos MySQL y resolver consultas por autor, colección, tipo de recurso o etiqueta.
+  - Recursos disponibles: Servidor VPS con IP Publica y dominio con espacio de almacenamiento disponible para hosting e interacciones de producción.
+
+  Aunque esta fase inicial es de "planteamiento" la expectativa es de crear un producto final de producción completamente funcional.
+
+○ Thought for 9.7s (Initial check reveals an empty workspace. Misinterpretation of the user prompt initially assumed a structured project layout needed...)
+● Ran 2 commands (ls -la "/home/gabogg/Downloads/base de datis 2/proyecto 2" · gh auth status) (ctrl+o to expand)
+
+▸ Thought for 14s, 1.2k tokens
+
+  Verifiqué el entorno: la carpeta del proyecto está vacía y tu sesión de gh está autenticada como GGabrielDev con permisos repo, así que podremos crear
+  el repositorio de GitHub directamente cuando cerremos el diseño.
+
+  Antes de arrancar con la primera pregunta del grilling, noté que mencionaste agregar la lista de "Requisitos técnicos comunes", pero no llegó en el
+  mensaje.
+
+  ¿Puedes pegarla aquí (o decirme en qué ruta está si la tienes local) para que todas las preguntas de alcance, modelado y arquitectura partan desde esas
+  restricciones? Si prefieres empezar sin ella, dímelo y arrancamos de una vez con la primera decisión de diseño.
+
+────────────────────────────────────────────────────────────
+> Tienes razón, aqui te adjunto los "Requisitos Tecnicos Comunes" que nuestro educador nos ha provisto.
+
+  Requisitos técnicos comunes:
+  A. Modelo semiestructurado: Definir al menos un documento JSON representativo del problema. Incluir ejemplos validos y explicar su estructura, jerarqula,
+  atributos y tipos.
+  B. Validación: Implementar JSON Schema (o sorfware afín) para JSON. Si el proyecto XML tambíen, validar ambos cuando corresponda. Mostrar al menos un
+  caso valido y uno invalido.
+  C. Procesamiento con PHP: Incluir cédigo propio del equipo para leer, generar o transformar los datos. Manejar campos opcionales y errores de
+  procesamiento. No se aceptará como demostracién suficiente una captura de código sin explicación.
+  D. Persistencia en MySQL: Entregar el script SQL y un disefio que combine columnas relacionales para datos estables con JSON cuando los atributos
+  variables lo justifiquen. Si el equipo propone otra organizacién documental, deberá justificarla y mostrar cómo se integra con MySQL, que será el motor
+  comun de persistencia.
+  E. Consultas: Implementar al menos tres consultas utiles para el escenario. Al menos una debe consultar o filtrar informacién semiestructurada, cuando el
+  disefio lo permita.
+  F. Transformación o intercambio: Demostrar al menos una conversién, exportación o intercambio de datos. Por ejemplo, XML a JSON, JSON a XML o generacién
+  de una salida estandarizada.
+  G. Seguridad y manejo de errores: Aplicar sentencias preparadas con PDO (PHP Data Objects) para operaciones SQL; validar los datos antes de persistirlos;
+  controlar errores; escapar la salida si se presenta en HTML; y aplicar proteccién pertinente al procesar XML externo.
+  H. Pruebas: Incluir datos de prueba y demostrar casos validos, invalidos y al menos un caso limite. Explicar el resultado esperado y el resultado
+  obtenido.
+  Alcance razonable: no se exige construir un producto comercial completo, desplegarlo en Internet ni utilizar obligatoriamente una API externa real. Una
+  API simulada es valida si el equipo documenta la solicitud, la respuesta y el procesamiento realizado.
+
+  En nuestro caso es imperativo realizar un detallado esquema para justificar la integración de TDD en cada punto, multiples niveles de integración
+  (Pruebas unitarias, Pruebas de integracion, Smoke Tests (Pruebas de humo), Pruebas de Aceptacion) Y una expectativa inicial de que partes del desarrollo
+  deben contar con que tipo de pruebas en cada nivel esperado, no estamos escribiendo las pruebas en si en este punto, sino delimitando que
+  secciones/partes del programa contaran con que cantidades de pruebas. Sobre el "Alcance Razonable", en nuestro caso si contamos con los recursos asi que
+  no hay limitacion que aplique.
+
+▸ Thought for 16s, 1.5k tokens
+  Vamos a recorrer el diseño rama por rama (alcance del producto, modelado híbrido MySQL/JSON, validación, consultas e índices, intercambio/XML,
+  arquitectura PHP en VPS, matriz TDD de 4 niveles y estructura del repo/guardrails).
+
+  Empecemos por el alcance del producto en producción más allá del MVP. Dado que tienes VPS con dominio y almacenamiento, el alcance cambia bastante
+  según si solo catalogamos metadatos o si también hospedamos los archivos reales y exponemos un portal público + panel administrativo.
+
+? ¿Qué alcance funcional de producción queremos apuntar más allá del MVP de clase?
+> (Recommended) Portal público de catálogo/consulta + Panel administrativo autenticado con carga real de archivos multimedia (almacenamiento local en VPS o
+S3-compatible/MinIO) y API REST JSON/XML
+
+▸ Thought for 10s, 710 tokens
+  Ahora entremos al corazón del modelado de base de datos: qué se referencia (tablas relacionales normalizadas) y qué se embebe (columna JSON en MySQL).
+
+  En un archivo institucional con 5 tipos de recursos heterogéneos, hay dos decisiones clave:
+
+  1. Cómo modelar autores, colecciones y etiquetas (evitar anomalías de actualización vs. simplicidad documental).
+  2. Qué vive dentro de metadatos_json (atributos polimórficos por tipo, estructuras anidadas como EXIF, capítulos, pistas o subtítulos).
+
+  ¿Cómo prefieres trazar la frontera entre datos referenciados y datos embebidos en MySQL?
+
+? ¿Cuál estrategia de modelado híbrido (referenciado vs. embebido) adoptamos para el esquema MySQL?
+> (Recommended) Híbrido estricto: columnas relacionales para datos estables del recurso + tablas normalizadas y referenciadas (N:M) para autores,
+colecciones y etiquetas + columna JSON exclusiva para metadatos específicos por tipo y estructuras anidadas (EXIF, capítulos, códecs, licencias/derechos)
+
+▸ Thought for 8s, 617 tokens
+
+  Excelente decisión: el modelo híbrido estricto evita anomalías de actualización en entidades compartidas (autores, colecciones, etiquetas, con roles en
+  recurso_autor) y concentra en metadatos_json la variabilidad polimórfica de los 5 tipos de recurso.
+
+  Esto abre la siguiente decisión crítica (Requisitos A y B): la estructura del documento JSON y su JSON Schema.
+
+  Hay un detalle técnico importante en MySQL 8: su función nativa JSON_SCHEMA_VALID() solo soporta Draft 4 (no soporta if/then ni Draft 2020-12),
+  mientras que en PHP (opis/json-schema) sí podemos usar JSON Schema Draft 2020-12 con validación polimórfica estricta y mensajes de error por ruta.
+  Además, debemos distinguir entre el JSON persistido (metadatos_json) y el documento JSON canónico completo (para API/exportación que incluye
+  relaciones).
+
+  ¿Cómo prefieres estructurar los esquemas JSON y en qué capas validar?
+
+? ¿Qué estrategia de diseño y validación con JSON Schema prefieres adoptar?
+> Explicame la diferencia entre la opción recomendada (Arquitectura de esquemas modulares) y la 2da opcion (JSON Schema Monolitico) y cuales son sus
+posibles ventajas y desventajas.
+
+▸ Thought for 11s, 791 tokens
+  Buena pregunta; aquí va la diferencia práctica entre ambas opciones:
+
+  1. Esquemas modulares ($ref + guardas mínimas en MySQL)
+
+  Se divide en archivos pequeños y componibles:
+
+  • schemas/resource.schema.json (documento canónico completo para API/intercambio)
+  • schemas/types/{libro,fotografia,video,audio,documento}.schema.json (uno por tipo, reutilizados tanto para validar metadatos_json al persistir como
+  referenciados vía $ref desde el canónico)
+  • schemas/common/... (bloques compartidos como derechos/licencia o dimensiones)
+  • En MySQL, un CHECK sencillo (JSON_TYPE(metadatos_json) = 'OBJECT', versión de esquema presente) como defensa si alguien inserta por SQL sin pasar por
+  PHP.
+  • Ventajas: Cero duplicación entre validar solo metadatos_json vs. el documento completo; agregar un tipo nuevo es 1 archivo nuevo; pruebas unitarias
+  aisladas por tipo; mucho mejor para desarrollo agéntico (archivos cortos, menos contexto desperdiciado); defensa en profundidad en BD.
+  • Desventajas: Requiere registrar un resolver local de $ref en PHP (~10 líneas en opis/json-schema apuntando a schemas/, sin tráfico de red) y hay
+  varios archivos en vez de uno solo.
+
+  2. JSON Schema monolítico (solo en PHP)
+
+  Todo vive en un único schemas/resource.schema.json usando $defs internos, y la validación ocurre únicamente en la capa PHP.
+
+  • Ventajas: Cero configuración de resolver de $ref; un único archivo autocontenido fácil de copiar/pegar en un validador externo.
+  • Desventajas: Crece rápido (400–700+ líneas) y es más propenso a conflictos/errores al iterar; si quieres validar solo metadatos_json al persistir en
+  BD tienes que envolverlo artificialmente o duplicar reglas; sin guardas en MySQL, un seed o INSERT directo que omita PHP puede guardar un JSON
+  estructuralmente inválido (ej. un arreglo en lugar de objeto).
+
+  Con esto sobre la mesa, ¿cuál prefieres adoptar?
+? ¿Qué opción de JSON Schema elegimos finalmente?
+> (Recommended) Esquemas modulares en Draft 2020-12 con $ref local en PHP (opis/json-schema) + guardas básicas CHECK en MySQL
+
+▸ Thought for 10s, 718 tokens
+
+  Pasamos a consultas e indexación en MySQL 8 (Requisito E).
+
+  Para las consultas por autor, colección, tipo y etiqueta usaremos índices relacionales clásicos. El punto interesante en MySQL es cómo consultar dentro
+  de metadatos_json (por ejemplo: filtrar libros por ISBN/editorial, videos/audios por duración o idiomas de subtítulos, fotos por cámara/EXIF, o
+  cualquier recurso por licencia/derechos) sin caer en full table scans al crecer el catálogo en producción.
+
+  ¿Qué estrategia de consultas e indexación semiestructurada en MySQL 8 prefieres adoptar?
+
+? ¿Cómo resolvemos las consultas y la indexación sobre datos semiestructurados (JSON) en MySQL?
+> Explicame la diferencias entre la opción recomendada (Columnas VIRTUAL + Índice Multivaluado) contra la opcion 4 (Indexación Híbrida con STORED) y las
+ventajas/desventajas de cada opción.
+
+▸ Thought for 11s, 728 tokens
+
+  Aquí está la diferencia técnica entre ambas estrategias en InnoDB:
+
+  1. Columnas VIRTUAL vs. STORED
+
+  • VIRTUAL: No ocupa espacio en la fila principal de la tabla; el valor solo se materializa dentro del índice secundario (B-Tree). Al ser VIRTUAL,
+  añadir una nueva columna generada es mucho más ligero y no duplica almacenamiento en la tabla base.
+  • STORED: Guarda físicamente el valor extraído dentro de cada fila en disco (duplicando lo que ya vive en metadatos_json), aumenta el I/O en
+  INSERT/UPDATE y agregar nuevas columnas STORED requiere reconstruir la tabla. Solo es estrictamente necesario si quieres poner una FOREIGN KEY, PRIMARY
+  KEY o FULLTEXT directamente sobre la columna generada.
+
+  2. Índice Multivaluado + JSON_TABLE (Opción 1) vs. solo STORED (Opción 4)
+
+  • El límite de las columnas escalares (VIRTUAL o STORED): Solo indexan 1 valor por fila (ej. $.isbn, $.duracion_segundos, $.derechos.licencia). No
+  pueden indexar un arreglo JSON (ej. "idiomas_subtitulos": ["es", "en", "pt"]).
+  • Índice Multivaluado (MySQL 8.0.17+): Inserta N entradas en el B-Tree por cada elemento del arreglo JSON, permitiendo consultas indexadas con
+  JSON_CONTAINS(), JSON_OVERLAPS() o MEMBER OF() sin full table scan.
+  • La desventaja (compatibilidad): Los índices multivaluados y el almacenamiento binario nativo JSON son de MySQL 8.0/8.4 oficial; no existen en MariaDB
+  (donde JSON es solo un alias de LONGTEXT). Además, el optimizador de MySQL exige que el CAST de la consulta coincida con el del índice.
+
+  Sabiendo esto (y considerando qué motor instalaremos en tu VPS y con cuál evaluará el profesor), ¿cuál prefieres elegir?
+? ¿Qué estrategia de motor e indexación JSON fijamos en el diseño?
+> (Recommended) MySQL 8.0/8.4 oficial: columnas VIRTUAL indexadas + Índice Multivaluado en arreglos JSON + FULLTEXT en columnas relacionales
+(título/resumen) + JSON_TABLE para analítica
+▸ Thought for 8s, 483 tokens
+
+  Ahora revisemos Transformación, Intercambio y Seguridad XML (Requisitos B, F y G).
+
+  Fíjate que el requisito G exige explícitamente "aplicar protección pertinente al procesar XML externo" (protección contra XXE, DTD externos y entidades
+  expansivas) y el requisito B pide validar XML también si el proyecto lo incluye.
+
+  Para cubrir F, B y G de forma coherente con un archivo digital institucional, ¿qué formato y dirección de intercambio quieres soportar?
+
+? ¿Qué alcance de transformación e intercambio de datos (JSON/XML) definimos?
+> (Recommended) Intercambio bidireccional JSON ↔ XML validado con XSD (modelo institucional mapeado a metadatos estilo Dublin Core) + exportación adicional
+a JSON-LD/CSV para interoperabilidad web, con blindaje anti-XXE estricto al importar XML externo
+
+▸ Thought for 8s, 624 tokens
+  Ahora definamos la Arquitectura de Software en PHP (Requisitos C y G).
+
+  Un detalle importante para cumplir bien C y G es que el código de procesamiento, las sentencias preparadas con PDO, las consultas JSON de MySQL 8 y el
+  escapado de salida HTML sean explícitos, propios y fáciles de auditar (sin esconder SQL detrás de un ORM mágico).
+
+  ¿Qué arquitectura de aplicación prefieres para el backend PHP y la interfaz web (portal público + panel admin + API REST)?
+
+? ¿Qué arquitectura PHP + interfaz web elegimos para el producto en producción?
+> Backend API REST en PHP 8.3/8.4 (Slim 4 + PDO puro) completamente desacoplado de un Frontend SPA en React/TypeScript (Vite)
+
+▸ Thought for 14s, 612 tokens
+
+  Con Slim 4 + PDO (PHP 8.3/8.4) en el backend y React + TypeScript (Vite) en el frontend (asegurando además escapado estricto tanto en React
+  —prohibiendo dangerouslySetInnerHTML— como con htmlspecialchars en cualquier salida HTML de PHP como fichas imprimibles/reportes), toca definir el
+  despliegue en tu VPS, almacenamiento de archivos multimedia y autenticación del panel admin.
+
+  ¿Qué topología de producción en el VPS prefieres establecer como arquitectura objetivo?
+
+? ¿Qué arquitectura de despliegue en VPS, almacenamiento de medios y autenticación definimos?
+> Estoy de acuerdo con la opcion recomendada, pero adicional debe de asumir una direccion custom donde los archivos reales (a los que nuestros objetos en
+nuestra base de datos referencia) esten en un almacenamiento diferente. Puede ser en el mismo equipo pero en discos distintos, o diferentes equipos
+enteramente, asi que la estructura debe de cubrir para ese como su caso base.
+
+▸ Thought for 14s, 1.1k tokens
+  Perfecto, queda registrado como requisito base de arquitectura: abstracción de almacenamiento (MediaStorageInterface) con direcciones configurables
+  (disco/montaje distinto en el mismo servidor o servidor remoto/S3-compatible) almacenando solo claves lógicas (storage_profile + storage_key + sha256 +
+  mime_type), nunca rutas absolutas del SO ni URLs rígidas en MySQL.
+
+  Ahora vamos al punto que marcaste como imperativo (Requisito H + TDD en 4 niveles): queremos definir la estrategia de TDD y la matriz inicial que
+  delimita qué módulos tienen qué niveles de prueba y cuántas pruebas/casos se esperan (casos válidos, inválidos y límite), sin escribir todavía las
+  pruebas.
+
+  ¿Qué nivel de rigor y tooling prefieres fijar en los guardrails de TDD y los 4 niveles de prueba?
+? ¿Qué stack de pruebas y nivel de rigor TDD fijamos en los guardrails del proyecto?
+> TDD enfocado principalmente en Backend/BD (PHPUnit Unit + Integration con MySQL real + Smoke Tests HTTP + Aceptación API/Playwright mínimo para flujos
+críticos), sin pruebas unitarias obligatorias en UI React
+
+▸ Thought for 26s, 2.1k tokens
+  Ya cerramos todas las decisiones técnicas de alcance, modelado MySQL 8.4, JSON Schema modular, intercambio JSON↔XML/XSD, seguridad, arquitectura Slim 4
+  + PDO + React/TS, almacenamiento desacoplado y estrategia TDD en 4 niveles.
+
+  Última decisión antes de pasar a crear el repositorio en tu cuenta GGabrielDev con el README.md y toda la carpeta docs/: ¿qué nombre, visibilidad y
+  punto de entrada de guardrails prefieres para el repositorio? (Si prefieres otro nombre exacto, escríbelo en "Other").
+
+? ¿Cómo configuramos el nuevo repositorio de GitHub y los archivos raíz?
+> Nombre 'bd2-proyecto2-repositorio-documental', repositorio Público, con README.md + docs/ (01..07) + AGENTS.md en la raíz
+
+○ Thought for 1m 23s (Environment validation confirms an empty workspace, configured identity, and authenticated version control context lacking the re...)
+● Ran 2 commands (+1 · git config --global --get-regexp 'user\.(name|email)' || true)
+● Used ExitPlanMode (Plan mode is off.) (ctrl+o to expand)
+  2. Paso 2: Crear docs/01-alcance-y-dominio.md y docs/02-modelo-de-datos.md.
+  3. Paso 3: Crear docs/03-documento-json-y-validacion.md y docs/04-intercambio-xml-y-seguridad.md.
+  4. Paso 4: Crear docs/05-arquitectura-y-despliegue.md, docs/06-estrategia-tdd-y-pruebas.md y docs/07-roadmap-y-guardrails-agenticos.md.
+  5. Paso 5: Verificar enlaces, integridad de sintaxis y crear el repositorio público en GitHub (GGabrielDev/bd2-proyecto2-repositorio-documental).
+
+  Primero emitiré update_steps con los 5 pasos y marcaré el Paso 1 como in_progress, mientras creo .gitignore, README.md y AGENTS.md.
+  Debemos asegurarnos de que cada archivo esté redactado con rigor técnico, claridad, en español consistente, sin ambigüedades, con enlaces relativos
+  correctos entre README.md, AGENTS.md y docs/01..07, diagramas Mermaid válidos (recordando citar etiquetas con paréntesis/corchetes entre comillas como
+  id["Etiqueta (Info)"] y sin etiquetas HTML), y sintaxis MySQL 8.4 válida.
+
+  Voy a escribir .gitignore, README.md y AGENTS.md en paralelo junto con update_steps.
+
+○ Thought for 36.1s (Initial layout uses valid syntax structures, but `erDiagram` implementations require explicit relationship definitions and string...)
+● Edited 10 files (.gitignore, README.md, AGENTS.md, +7)
+● Ran 3 commands (python3 -c ' import ... · git init · git status) (ctrl+o to expand)
+
+  La fase de Diseño Inicial quedó completada, verificada y publicada en GitHub.
+
+  • Repositorio GitHub (público, rama main): https://github.com/GGabrielDev/bd2-proyecto2-repositorio-documental
+  • Commit inicial: 336c387 (10 archivos, 1509 líneas agregadas, árbol de trabajo limpio).
+
+  Documentos Creados
+
+  • README.md — Planteamiento inicial, comparativa MVP vs. producción, resumen arquitectónico, diagrama de alto nivel, matriz de trazabilidad a los
+  Requisitos Técnicos Comunes (A–H) e índice hacia docs/.
+  • AGENTS.md — Reglas no negociables y orden de lectura para desarrollo agéntico (PDO nativo sin ORM, validación Draft 2020-12 previa a persistencia,
+  almacenamiento desacoplado, anti-XXE, escapado HTML, RFC 9457 y ciclo TDD obligatorio).
+  • .gitignore — Exclusiones para vendor/, node_modules/, .env, cachés de pruebas y binarios locales de prueba.
+  • docs/01-alcance-y-dominio.md — Taxonomía de los 5 tipos de recurso (libro, fotografia, video, audio, documento), roles RBAC (lector, curador, admin),
+  comparativa MVP vs. producción e historias de usuario.
+  • docs/02-modelo-de-datos.md — Justificación formal Embeber vs. Referenciar, diagrama ERD en Mermaid, DDL preliminar para MySQL 8.4 LTS (columnas
+  VIRTUAL, índice multivaluado sobre $.idiomas, FULLTEXT, CHECK estructurales) y catálogo de 6 consultas SQL/JSON con criterios de verificación vía
+  EXPLAIN.
+  • docs/03-documento-json-y-validacion.md — Distinción entre metadatos_json y documento JSON canónico, arquitectura modular en JSON Schema Draft 2020-12
+  ($ref locales en opis/json-schema), ejemplos válidos para los 5 tipos, 4 casos inválidos (INV-01..INV-04), 4 casos límite (LIM-01..LIM-04) y manejo
+  defensivo en PHP.
+  • docs/04-intercambio-xml-y-seguridad.md — Mapeo bidireccional JSON ↔ XML (Dublin Core + <metadatosTecnicos>), validación XSD 1.0, exportación JSON-LD
+  / CSV, blindaje anti-XXE / DTD / Billion Laughs, configuración PDO, escapado HTML, Argon2id, validación MIME finfo y errores RFC 9457.
+  • docs/05-arquitectura-y-despliegue.md — Estructura del monorepo, arquitectura en capas PHP 8.3/8.4 (Slim 4 + PDO) + React/TypeScript (Vite),
+  abstracción de almacenamiento desacoplado (MediaStorageInterface) para discos locales separados (local_mount) o servidores remotos (s3_compatible,
+  remote_http) con soporte HTTP Range, endpoints /api/v1 y despliegue Docker Compose en VPS.
+  • docs/06-estrategia-tdd-y-pruebas.md — Justificación de TDD por componente y matriz cuantitativa en 4 niveles (82 Unitarias PHPUnit + 44 Integración
+  MySQL 8.4/Slim/Storage + 8 Smoke Tests <30s + 10 Aceptación API/Playwright = 144 verificaciones mínimas) más taxonomía de fixtures.
+  • docs/07-roadmap-y-guardrails-agenticos.md — Plan en 6 fases (Fase 0 actual a Fase 5 en VPS), criterios Definition of Done por fase y convenciones
+  agénticas.
+
+  Verificaciones Realizadas
+
+  • Comprobación automatizada con Python sobre existencia, contenido no vacío y resolución de todos los enlaces relativos en los .md: pasó sin enlaces
+  rotos.
+  • git status, git log --max-count=1 --stat y gh repo view GGabrielDev/bd2-proyecto2-repositorio-documental confirmaron rama main sincronizada con
+  origin y visibilidad PUBLIC.

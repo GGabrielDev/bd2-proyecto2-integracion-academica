@@ -1,0 +1,30 @@
+# Dependencias y builds
+vendor/
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Configuración sensible y entorno local
+.env
+.env.local
+.env.*.local
+
+# Cachés y reportes de pruebas / cobertura
+.phpunit.result.cache
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Almacenamiento multimedia local de pruebas/desarrollo
+storage/media/*
+!storage/media/.gitkeep
+
+# Sistema operativo, logs e IDEs
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,122 @@
+> /grill-me Tenemos un problema, parece que erroneamente realizamos el proyecto incorrecto. Los "Requerimientos técnicos comunes" y mis decisiones e
+  intervenciones personales pueden persistir, pero tenemos que rediseñar cualquier parte que no tenga overlap con la decisiones anteriores y pushear estos
+  nuevos cambios. Seguido envio los detalles del proyecto correcto:
+
+  Titulo: Integración de información académica
+  Formato o énfasis: API REST / JSON
+  Situación: Una institución universitaria recibe datos de estudiantes, inscripciones, asignaturas o calificaciones desde sistemas diferentes.
+  Alcance esperado: Consumir una API REST o simular una respuesta documentada; procesar y validar JSON; integrar los datos en MySQL; consultar información
+  académica y generar una respuesta o reporte JSON. Deben explicar cómo manejan cambios en la estructura recibida.
+▸ Thought for 26s, 2.5k tokens
+
+  Sin problema, lo bueno de estar en Fase 0 (Diseño Inicial) es que pivotar ahora cuesta casi cero. Conservaremos intactas tus decisiones ya cerradas
+  (Requisitos A–H, MySQL 8.4 LTS con VIRTUAL + índice multivaluado + FULLTEXT + JSON_TABLE, JSON Schema Draft 2020-12 modular con opis/json-schema, PHP
+  8.3/8.4 Slim 4 + PDO puro, React + TypeScript, Docker Compose en VPS, seguridad estricta / RFC 9457 y TDD Backend/BD en 4 niveles) y rediseñaremos
+  únicamente el dominio, el modelo de datos, la integración API REST, el manejo de cambios de estructura y el alcance funcional.
+
+  Vamos rama por rama (5 decisiones puntuales). Empecemos por cómo modelamos y consumimos los "sistemas universitarios diferentes" vía API REST en
+  producción.
+
+? ¿Cómo implementamos el consumo de las APIs REST de los distintos sistemas universitarios?
+> Hub Integrador PHP Slim 4 que consume respuestas de 1 única API simuladora multi-endpoint dentro del mismo contenedor backend (más simple de desplegar,
+menor realismo de red)
+
+▸ Thought for 11s, 849 tokens
+
+  Ahora abordemos el punto central del nuevo tema: "explicar cómo manejan cambios en la estructura recibida" (schema evolution y schema drift cuando los
+  sistemas universitarios cambian nombres de campos, anidamientos, escalas de notas o agregan atributos nuevos).
+
+  ¿Qué estrategia arquitectónica fijamos para tolerar y controlar cambios en las estructuras JSON recibidas?
+? ¿Cómo debe manejar el integrador los cambios estructurales en los JSON recibidos de los sistemas externos?
+> (Recommended) Pipeline en 3 capas: Staging crudo inmutable (payload_raw_json para replay) + Adaptadores versionados por fuente (ej. LMS v1/v2 → Modelo
+Canónico) + Tolerant Reader (absorbe campos aditivos nuevos en bloque ext con alerta de drift, y aísla cambios breaking por registro en cola de cuarentena
+sin tumbar el lote)
+
+▸ Thought for 14s, 1.0k tokens
+
+  Ahora revisemos el modelo híbrido en MySQL 8.4 y la reconciliación de datos entre múltiples sistemas fuente.
+
+  En el esquema académico:
+
+  • Las entidades estables y sus relaciones van normalizadas: sistemas_fuente, estudiantes (+ perfil_json para becas/contactos/atributos por
+  facultad/ext), asignaturas, periodos_academicos, inscripciones, calificaciones (+ detalle_evaluacion_json para rúbricas variables, evaluaciones[],
+  competencias[], ext) e ingesta_lotes/ingesta_eventos (payload_raw_json + cuarentena).
+  • Mantenemos tus decisiones de MySQL 8.4: columnas VIRTUAL indexadas (ej. beca_tipo, modalidad_evaluacion), Índice Multivaluado (en $.competencias),
+  FULLTEXT y JSON_TABLE (analítica sobre desglose de $.evaluaciones[*]).
+
+  El punto clave cuando llegan datos de sistemas distintos es: ¿cómo resolvemos conflictos e idempotencia (ej. si Admisión y Matrícula envían datos
+  ligeramente distintos del mismo estudiante, o si el LMS envía una corrección de nota)?
+
+? ¿Qué estrategia de reconciliación, idempotencia y precedencia entre sistemas adoptamos en MySQL?
+> (Recommended) UPSERT idempotente por clave natural (carnet, codigo_asignatura, periodo) + tabla de precedencia por dominio (Source of Truth: Admisión
+manda en datos personales, Matrícula en inscripciones, LMS en calificaciones) + historial inmutable de versiones de calificación/eventos para auditar
+rectificaciones de nota
+
+▸ Thought for 8s, 469 tokens
+  Ahora adaptemos dos de tus decisiones previas al dominio académico: los formatos de reporte/intercambio (Requisitos F y G) y tu requisito anterior de
+  almacenamiento desacoplado (disco distinto o servidor remoto).
+
+  En integración académica ya no gestionamos videos ni fotografías, pero sí se generan reportes/expedientes consolidados (JSON, XML con XSD, CSV y
+  acta/kardex HTML imprimible) e importaciones de actas XML externas (donde aplicamos blindaje anti-XXE).
+
+  ¿Cómo quieres manejar los reportes, el intercambio XML y el almacenamiento desacoplado en este nuevo proyecto?
+
+? ¿Qué alcance fijamos para reportes, intercambio XML y almacenamiento desacoplado en el sistema académico?
+> (Recommended) Reportes académicos en JSON (kardex, rendimiento por asignatura/periodo, estado de ingesta/drift) + intercambio bidireccional XML/XSD
+(importación segura anti-XXE de actas externas y exportación XML/CSV/HTML escapado) + mantener almacenamiento desacoplado (ArchiveStorageInterface: disco
+separado o remoto S3/HTTP) para archivar snapshots de lotes crudos y reportes exportados con SHA-256
+
+▸ Thought for 6s, 425 tokens
+
+  Última decisión antes de actualizar toda la documentación (README.md, AGENTS.md y docs/01..07) y pushear los cambios:
+
+  Actualmente el repositorio público en tu cuenta GGabrielDev se llama bd2-proyecto2-repositorio-documental y ya contiene tu bitácora en
+  logs/log_diseño_inicial_1.txt. ¿Cómo prefieres manejar el repositorio en GitHub tras este cambio de tema?
+
+? ¿Cómo manejamos el nombre y destino del repositorio en GitHub?
+> (Recommended) Renombrar el repositorio actual en GitHub a 'bd2-proyecto2-integracion-academica' (con gh repo rename), actualizar origin local, conservar
+logs/ y pushear el rediseño como nuevo commit sobre main
+
+○ Thought for 1m 54s (All residual artifacts verified intact and design logs unmodified. Preparing repository rename on the remote host, updating local...)
+● Ran (gh repo view GGabrielDev/bd2-proyecto2-integracion-academica 2>&1 || true)
+● Used ExitPlanMode (Plan mode is off.)
+● Edited 10 files (.gitignore, README.md, AGENTS.md, +7)
+● Ran 3 commands (python3 -c ' import ... · gh repo rename bd2-p... · git add) (ctrl+o to expand)
+
+  El proyecto quedó rediseñado íntegramente para Integración de Información Académica Universitaria (API REST / JSON), manteniendo tus decisiones previas
+  transversales y tu bitácora original.
+
+  • Repositorio GitHub renombrado (público, rama main): https://github.com/GGabrielDev/bd2-proyecto2-integracion-academica
+  • Commit del rediseño: 421870f (10 archivos actualizados, árbol de trabajo limpio y sincronizado con origin/main).
+  • Bitácora conservada: logs/log_diseño_inicial_1.txt intacta.
+
+  Documentación Rediseñada
+
+  • README.md — Planteamiento inicial, MVP vs. producción en VPS, arquitectura del hub integrador PHP Slim 4 + simulador multi-endpoint + MySQL 8.4 +
+  ArchiveStorageInterface, matriz de trazabilidad A–H + manejo de schema drift.
+  • AGENTS.md — Invariantes no negociables para desarrollo agéntico (PDO nativo, pipeline obligatorio Staging → Adaptador → Draft 2020-12 → Tolerant
+  Reader/Cuarentena → Reconciliación Source of Truth, ArchiveStorageInterface, anti-XXE, escapado HTML/React, RFC 9457 y TDD Backend/BD).
+  • .gitignore — Actualizado para storage/archives/*.
+  • docs/01-alcance-y-dominio.md — Fuentes universitarias (admision, matricula, lms v1/v2), las 4 entidades académicas (estudiantes, asignaturas,
+  inscripciones, calificaciones), matriz RBAC (consulta, operador_integracion, admin) e historias de usuario.
+  • docs/02-modelo-de-datos.md — Justificación Embeber vs. Referenciar, política de reconciliación (UPSERT idempotente + Precedencia Source of Truth +
+  calificacion_historial inmutable), ERD Mermaid, DDL MySQL 8.4 LTS (13 tablas, VIRTUAL, Índice Multivaluado idx_calif_competencias, FULLTEXT, CHECK) y 6
+  consultas SQL/JSON con criterios EXPLAIN.
+  • docs/03-documento-json-y-validacion.md — Pipeline en 3 capas para cambios estructurales (Staging → Adaptadores versionados lms-v1/lms-v2 → Tolerant
+  Reader ext y Cuarentena con replay), JSON Schema Draft 2020-12 modular (opis/json-schema local), ejemplos válidos (entrada, canónico y reporte Kardex
+  JSON), 4 casos inválidos (INV-01..INV-04) y 4 casos límite (LIM-01..LIM-04).
+  • docs/04-intercambio-xml-y-seguridad.md — Intercambio bidireccional JSON ↔ XML (Acta Académica, XSD 1.0), exportación CSV segura y Kardex HTML
+  escapado (htmlspecialchars), más guardrails PDO, anti-XXE/Billion Laughs, Argon2id, finfo y RFC 9457.
+  • docs/05-arquitectura-y-despliegue.md — Estructura del monorepo, capas Slim 4 + PDO + React/TS, simulador multi-endpoint /mock/* consumido por cliente
+  HTTP configurable (EXTERNAL_API_BASE_URL), ArchiveStorageInterface desacoplado (local_mount, s3_compatible, remote_http) para snapshots y reportes
+  archivados, endpoints /api/v1 y despliegue Docker Compose en VPS.
+  • docs/06-estrategia-tdd-y-pruebas.md — Justificación TDD por módulo y matriz cuantitativa en 4 niveles (84 Unitarias + 48 Integración MySQL 8.
+  4/Slim/ArchiveStorage + 8 Smoke Tests <30s + 10 Aceptación API/Playwright = 150 verificaciones mínimas) más taxonomía de fixtures.
+  • docs/07-roadmap-y-guardrails-agenticos.md — Plan en 6 fases (Fase 0 actual a Fase 5 en VPS) y Definition of Done verificable por fase.
+
+  Verificaciones Realizadas
+
+  • Comprobación automatizada en Python: cero archivos vacíos/faltantes, cero enlaces rotos en los .md, logs/log_diseño_inicial_1.txt intacto y cero
+  términos residuales del dominio anterior en la documentación actualizada.
+  • gh repo rename, gh repo edit, git status, git log y gh repo view confirmaron el renombrado a bd2-proyecto2-integracion-academica, visibilidad PUBLIC,
+  rama main sincronizada con origin y árbol de trabajo limpio.

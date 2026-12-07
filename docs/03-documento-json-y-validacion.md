@@ -1,6 +1,6 @@
-# 03 — Reto de Cambio de Atributo, Documento JSON UNEG y Validación (Draft 2020-12)
+# 03 — Evolución de Atributos, Documento JSON UNEG y Validación (Draft 2020-12)
 
-Este documento desarrolla los **Requisitos Técnicos Comunes A, B, C (parcial) y H (casos de validación)** y detalla la solución técnica al **Reto Obligatorio de Defensa**: detectar cualquier cambio de nombre de un atributo JSON en la API REST para evitar fallos silenciosos en la integración hacia MySQL.
+Este documento desarrolla los **Requisitos Técnicos Comunes A, B, C (parcial) y H (casos de validación)** y detalla la solución técnica para detectar cualquier cambio de nombre de un atributo JSON en la API REST y evitar fallos silenciosos en la integración hacia MySQL.
 
 ---
 
@@ -31,9 +31,9 @@ flowchart LR
 | **3. Evolución versionada oficial (`v1` → `v2`)** | `lms_evaluacion` migra de `v1` plano (`nota_porcentual`, `actividades[]`) a `v2` anidado (`evaluacion_global.puntaje_porcentaje`, `plan_evaluacion.actividades[]`) | **Adaptador Versionado (`LmsEvaluacionV2Adapter`):** mapea la estructura `v2` al mismo modelo canónico UNEG y normaliza la nota a escala entera `1..10` (Art. 27), manteniendo `v1` operativo durante la transición. | `integrado` *(o `drift_advertencia` si además trae llaves extra)* |
 | **4. Dependencia padre aún ausente** | Llega calificación o beneficio `BSEUNEG` para una `cedula` o inscripción aún no cargada desde CACE | El *Source of Truth* impide inventar estudiantes o inscripciones; aísla el registro para *replay* automático luego de sincronizar CACE. | `cuarentena` (`motivo_cuarentena = 'dependencia_faltante'`) |
 
-### 1.2 Flujo de Demostración en Vivo (Reto de Defensa) y *Replay*
+### 1.2 Flujo de Detección y *Replay*
 1. **Estado base:** `GET /mock/lms-evaluacion/v1/calificaciones` entrega los registros con `"nota_porcentual"` y se integran normalmente.
-2. **Inyección de cambio de atributo en vivo:** El operador activa el interruptor de demostración desde la UI (`POST /api/v1/mock/config`) o parámetro `?simular_cambio_atributo=1`. El simulador pasa a emitir `"calificacion_porcentaje"` en lugar de `"nota_porcentual"`.
+2. **Activación de un cambio de atributo:** El operador configura el escenario desde la UI (`POST /api/v1/mock/config`) o mediante el parámetro `?simular_cambio_atributo=1`. El simulador pasa a emitir `"calificacion_porcentaje"` en lugar de `"nota_porcentual"`.
 3. **Detección sin fallo silencioso:** Al sincronizar, `ingesta_lotes` registra `total_cuarentena > 0`, `ingesta_eventos` guarda el `payload_raw_json` intacto con `motivo_cuarentena = 'schema_drift_attribute_rename'`, `calificaciones` en MySQL **permanece intacta** y la UI/API muestra la alerta RFC 9457 detallando el atributo faltante y el candidato detectado.
 4. **Recuperación auditada (`Alias` o `v2` + `Replay`):** El operador/admin aprueba el mapeo explícito (`{"calificacion_porcentaje": "nota_porcentual"}`) en `sistemas_fuente.config_json` (registrado obligatoriamente en `auditoria_eventos`) o selecciona la versión de adaptador declarada, y ejecuta `POST /api/v1/ingesta/eventos/{id}/replay` (o *replay* de lote). El evento se reprocesa desde `payload_raw_json`, **vuelve a validarse contra Draft 2020-12 canónico** y se integra en MySQL sin pérdida de información.
 
@@ -349,13 +349,13 @@ schemas/
 
 ---
 
-## 4. Casos Inválidos y Casos Límite (Requisitos B, H y Reto de Defensa)
+## 4. Casos Inválidos y Casos Límite (Requisitos B y H)
 
 ### 4.1 Casos Inválidos (`cuarentena` o RFC 9457 `422`)
 
 | ID | Caso Inválido | Motivo de Violación en Draft 2020-12 / Detector | JSON Pointer / Resultado Esperado |
 | :--- | :--- | :--- | :--- |
-| **INV-01** | `lms_evaluacion-v1` con atributo obligatorio renombrado: falta `nota_porcentual` y aparece `calificacion_porcentaje: 78.5` | Renombre *breaking* de campo requerido (Reto de Defensa) | `/` (`missing_required: ["nota_porcentual"]`, `unexpected_keys: ["calificacion_porcentaje"]`) → **Cuarentena (`schema_drift_attribute_rename`)** |
+| **INV-01** | `lms_evaluacion-v1` con atributo obligatorio renombrado: falta `nota_porcentual` y aparece `calificacion_porcentaje: 78.5` | Renombre *breaking* de campo requerido | `/` (`missing_required: ["nota_porcentual"]`, `unexpected_keys: ["calificacion_porcentaje"]`) → **Cuarentena (`schema_drift_attribute_rename`)** |
 | **INV-02** | `lms_evaluacion-v2` con `"puntaje_porcentaje": "pendiente"` o `105` | Tipo roto o fuera de rango `0..100` | `/evaluacion_global/puntaje_porcentaje` → **Cuarentena** |
 | **INV-03** | `cace_admision-v1` sin propiedad requerida `cedula` o con `cedula: ""` | Identificador natural único ausente | `/cedula`: propiedad requerida faltante / `minLength` |
 | **INV-04** | `calificacion-detalle` con `"competencias": []` o propiedad raíz no permitida `"campo_raiz_ilegal": true` | `minItems: 1` o `additionalProperties: false` en modelo canónico | `/competencias` (`minItems`) / `/` (`additionalProperties`) |

@@ -99,7 +99,7 @@ sequenceDiagram
 | `GET /mock/cace-admision/v1/estudiantes` | Público *(simulador)* | Respuesta JSON simulada de CACE Admisión (`cedula`, sedes, carreras, estatus CACE) |
 | `GET /mock/bseuneg/v1/beneficios` | Público *(simulador)* | Respuesta JSON simulada de BSEUNEG (becas, ayudantías y preparadurías por `cedula`) |
 | `GET /mock/cace-control/v1/lapsos`, `/unidades-curriculares`, `/inscripciones` | Público *(simulador)* | Respuestas JSON simuladas de lapsos (regular/CIVA/postgrado), unidades curriculares e inscripciones |
-| `GET /mock/lms-evaluacion/v1/calificaciones` y `/v2/calificaciones` | Público *(simulador)* | Respuestas `v1` y `v2` (`?simular_cambio_atributo=1` e `?incluir_rotos=1` para pruebas/demo) |
+| `GET /mock/lms-evaluacion/v1/calificaciones` y `/v2/calificaciones` | Público *(simulador)* | Respuestas `v1` y `v2` (`?simular_cambio_atributo=1` e `?incluir_rotos=1` para pruebas automatizadas) |
 | `POST /api/v1/mock/config` | `operador_integracion`, `admin` | Activa/desactiva en vivo la simulación de cambio de nombre de atributo en `/mock/lms-evaluacion/v1` desde la UI |
 | `GET /api/v1/academico/catalogo/unidades-curriculares` y `/lapsos` | **Público** | Catálogo `FULLTEXT` de unidades curriculares y lapsos académicos (sin datos nominales) |
 | `GET /api/v1/academico/estadisticas/competencias` | **Público** | Estadística agregada de evaluaciones por competencia (sin cédulas ni nombres) |

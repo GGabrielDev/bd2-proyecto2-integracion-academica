@@ -12,7 +12,7 @@ Aplicamos TDD estricto en **Backend y Base de Datos** (sin requerir pruebas unit
 
 1. **Contratos JSON Schema Draft 2020-12 (Requisitos A y B):**
    - *Por qué TDD:* Un contrato permisivo deja pasar datos corruptos hacia columnas `VIRTUAL` o silencia campos faltantes. Escribir primero casos **válidos, inválidos y límite** (*Red*) verifica que `opis/json-schema` rechace cada violación antes de implementar los casos de uso (*Green*).
-2. **Reto de Defensa: `SchemaDriftDetector`, Adaptadores `v1`/`v2`, *Tolerant Reader* (`ext`) y Alias Auditados:**
+2. **Evolución de contratos: `SchemaDriftDetector`, Adaptadores `v1`/`v2`, *Tolerant Reader* (`ext`) y Alias Auditados:**
    - *Por qué TDD:* Cuando una API REST renombra un atributo, los fallos silenciosos (`?? 0` / `?? null`) son difíciles de notar a simple vista. Probar primero renombres de campos obligatorios (cuarentena con `missing_required` + `unexpected_keys`), renombres/adiciones opcionales (`ext` + `drift_advertencia`) y *replay* con alias auditados garantiza **cero fallos silenciosos**.
 3. **Normativa UNEG (`UnegGradeConverter` Art. 27, `OB`/`NP`/`A`/`NA`, Índice Art. 34) y *Source of Truth*:**
    - *Por qué TDD:* Los límites exactos de la tabla del Art. 27 (`54.99% → 5` vs `55.00% → 6`), la exclusión de `OB`/`0 UC` con inclusión de reprobadas en el Índice Art. 34, y el enriquecimiento parcial de `bseuneg` sin pisar identidad CACE requieren pruebas deterministas antes de persistir.
@@ -61,7 +61,7 @@ flowchart TB
 | **10. Drivers `ArchiveStorage` (`LocalMount` + Remotos `S3`/`RemoteHTTP` + `.env`)** | — | **6** *(3V / 2I / 1L)* | — | — | Escritura/lectura/verificación `SHA-256` en disco separado temporal, mocks HTTP S3/remoto y resolución de credenciales vía `.env`. |
 | **11. Endpoints HTTP Slim 4 In-Process (4 fuentes `/mock/*`, toggle cambio atributo, privacidad RBAC, XML)** | — | **14** *(6V / 6I / 2L)* | — | — | Sincronización ordenada, flujo en vivo de atributo renombrado → cuarentena → alias → *replay*, `401` en Kardex anónimo vs `200` en agregados públicos, XML y RFC 9457. |
 | **12. Infraestructura, Salud, Privacidad y Guardias Post-Deploy** | — | — | **8** *(6V / 1I / 1L)* | — | `/api/v1/health`, `/mock/*` activo, SPA `200`, estadísticas agregadas públicas `200`, Kardex anónimo `401`, sync anónimo `401`, export XML autenticado y `nosniff`. |
-| **13. Flujos Críticos E2E en Docker Compose (API + Playwright Mínimo)** | — | — | — | **10** *(6V / 3I / 1L)* | Sincronización ordenada 4 fuentes, **demo completa del Reto de Defensa en UI** (toggle cambio de atributo → alerta/cuarentena → alias → *replay*), login + Kardex `cedula` Art. 34, `OB→definitiva`, import XML vs XXE, archivado reporte. |
+| **13. Flujos Críticos E2E en Docker Compose (API + Playwright Mínimo)** | — | — | — | **10** *(6V / 3I / 1L)* | Sincronización ordenada 4 fuentes, flujo completo de cambio de atributo en UI (toggle → alerta/cuarentena → alias → *replay*), login + Kardex `cedula` Art. 34, `OB→definitiva`, import XML vs XXE, archivado reporte. |
 | **TOTAL MÍNIMO GARANTIZADO** | **94** | **52** | **8** | **10** | **164 casos/verificaciones automatizadas en los 4 niveles** |
 
 *(Nomenclatura: **V** = Casos Válidos, **I** = Casos Inválidos/Seguridad, **L** = Casos Límite).*
@@ -77,8 +77,8 @@ flowchart TB
 
 Durante las Fases 1 y 2 se creará `tests/Fixtures/` con:
 1. **Fixtures Válidos UNEG:** respuestas de `cace_admision-v1`, `bseuneg-v1`, `cace_control-v1`, `lms_evaluacion-v1`, `lms_evaluacion-v2` y actas XML válidas (`@cedula`).
-2. **Fixtures del Reto Obligatorio y Evolución:** payload `lms_evaluacion-v1` con atributo obligatorio renombrado (`nota_porcentual` → `calificacion_porcentaje`), atributo opcional renombrado (`porcentaje_asistencia` → `asistencia_pct`), lote mixto (válidos + cuarentena), evento con `dependencia_faltante`, intento de sobrescritura de identidad CACE desde `lms_evaluacion`/`cace_control`, enriquecimiento parcial `bseuneg` y rectificación `OB` → definitiva `8`.
+2. **Fixtures de Evolución de Contratos:** payload `lms_evaluacion-v1` con atributo obligatorio renombrado (`nota_porcentual` → `calificacion_porcentaje`), atributo opcional renombrado (`porcentaje_asistencia` → `asistencia_pct`), lote mixto (válidos + cuarentena), evento con `dependencia_faltante`, intento de sobrescritura de identidad CACE desde `lms_evaluacion`/`cace_control`, enriquecimiento parcial `bseuneg` y rectificación `OB` → definitiva `8`.
 3. **Fixtures Inválidos y Límite UNEG:** bordes `54.99%` (`5` reprobado) vs `55.00%` (`6` aprobado), `0%` (`1`), `100%` (`10`), taller `0 UC` con `A`/`NA`, actividad `> 25%` ponderación / asistencia `< 75%`, estudiante sin beneficio `BSEUNEG`, ausencia de `cedula` y Unicode/diacríticos.
 4. **Payloads Maliciosos:** XML con `<!DOCTYPE` / `<!ENTITY` (*XXE* y *Billion Laughs*), intentos SQLi en filtros, `<script>` en observaciones/nombres y fórmulas `=CMD(...)` para exportación CSV.
 
-> **Evidencia académica (Requisito H):** Cada corrida generará reporte claro detallando entrada, resultado esperado y resultado obtenido para casos válidos, inválidos, límite y reto de cambio de atributo.
+> **Evidencia de pruebas (Requisito H):** Cada corrida generará reporte claro detallando entrada, resultado esperado y resultado obtenido para casos válidos, inválidos, límite y cambios de atributo.

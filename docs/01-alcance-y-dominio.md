@@ -27,7 +27,7 @@ El identificador natural único y transversal del estudiante en MySQL y en todas
 | **CACE — Admisión y Registro** | `cace_admision` | Identidad del estudiante (`estudiantes`: `cedula`, nombres, correo, `sede`, `proyecto_carrera`, `nivel_estudio`, `tipo_alumno`, `estado_academico` CACE) | `GET /mock/cace-admision/v1/estudiantes` | Datos de ingreso, contacto de emergencia, atributos por sede/carrera y bloque extensible `ext` |
 | **BSEUNEG — Desarrollo Estudiantil** | `bseuneg` | Subdocumento `estudiantes.perfil_json.beneficio_socioeconomico` (enriquecimiento parcial sin pisar identidad CACE) | `GET /mock/bseuneg/v1/beneficios` | Tipo de beca o ayudantía, porcentaje/monto referencial, lapso de vigencia, cumplimiento de acción social / horas y bloque `ext` |
 | **CACE — Control de Estudios** | `cace_control` | Catálogo de unidades curriculares (`asignaturas`), `periodos_academicos` (`semestre_regular`, `civa_intensivo`, `trimestre_postgrado`, `modular_postgrado`) e `inscripciones` | `GET /mock/cace-control/v1/lapsos`, `/unidades-curriculares`, `/inscripciones` | `seccion`, `intento_numero` (Régimen Condicional), `modalidad_cursado` y metadatos de inscripción/retiro |
-| **LMS / Evaluaciones Docentes** | `lms_evaluacion` | `calificaciones` y `detalle_evaluacion_json` (escala `1..10`, tabla Art. 27, `OB`/`NP`/`A`/`NA`, asistencia, competencias, momentos y rectificaciones) | `GET /mock/lms-evaluacion/v1/calificaciones`, `GET /mock/lms-evaluacion/v2/calificaciones` | **Versiones `v1` y `v2` + toggle en vivo (`?simular_cambio_atributo=1` y `/mock/config`)** para demostrar el reto obligatorio: detección de atributo JSON renombrado sin fallo silencioso |
+| **LMS / Evaluaciones Docentes** | `lms_evaluacion` | `calificaciones` y `detalle_evaluacion_json` (escala `1..10`, tabla Art. 27, `OB`/`NP`/`A`/`NA`, asistencia, competencias, momentos y rectificaciones) | `GET /mock/lms-evaluacion/v1/calificaciones`, `GET /mock/lms-evaluacion/v2/calificaciones` | **Versiones `v1` y `v2` + escenarios configurables (`?simular_cambio_atributo=1` y `/mock/config`)** para detectar cambios de nombre de atributo JSON sin fallos silenciosos |
 
 ### Las 4 Entidades Académicas Integradas
 1. **`estudiantes`**: Identidad (`cedula` única, `nombres`, `apellidos`, `email_institucional`, `sede`, `proyecto_carrera`, `nivel_estudio`, `tipo_alumno`, `cohorte`, los 10 `estado_academico` CACE) + `perfil_json` (enriquecido por `bseuneg` en `beneficio_socioeconomico`, más `contacto_emergencia`, `datos_ingreso` y `ext`).
@@ -49,19 +49,19 @@ Por protección de privacidad estudiantil, la lectura anónima se restringe a **
 | Consultar filtros nominales (`beneficios` `VIRTUAL`, detalle `competencias`, historial de notas) y exportar acta (`JSON`/`XML`/`CSV`) | No | Sí | Sí | Sí |
 | Ejecutar sincronización individual o completa ordenada (`/sincronizar-todo`) e ingesta *push* | No | No | Sí | Sí |
 | Inspeccionar lotes, alertas de cambio de atributo (`drift`), cuarentena y ejecutar *replay* | No | No | Sí | Sí |
-| Activar toggle de demo del simulador (`/mock/config`) y aprobar alias explícitos auditados de contrato | No | No | Sí | Sí |
+| Activar escenarios de cambio del simulador (`/mock/config`) y aprobar alias explícitos auditados de contrato | No | No | Sí | Sí |
 | Importar actas XML externas (anti-XXE/XSD) y archivar/descargar reportes en `ArchiveStorageInterface` | No | No | Sí | Sí |
 | Configurar `sistemas_fuente`, `almacenamientos` (referencias `.env`), usuarios RBAC y leer `auditoria_eventos` | No | No | No | Sí |
 
 ---
 
-## 4. Historias de Usuario Clave y Reto de Defensa
+## 4. Historias de Usuario Clave y Evolución de Contratos
 
-### Integración, Cambio de Atributo (*Reto Obligatorio*) y Reconciliación
+### Integración, Cambios de Atributo y Reconciliación
 1. **Sincronización ordenada multi-endpoint:** Como operador, quiero ejecutar la sincronización completa (`cace_admision → bseuneg → cace_control → lms_evaluacion`) o por fuente individual mediante cliente HTTP PHP real.
-2. **Detección de atributo renombrado obligatorio (Reto de Defensa):** Como operador, quiero que si `lms_evaluacion` cambia el nombre de un campo obligatorio (ej. `nota_porcentual` → `calificacion_porcentaje`) sin avisar, `Draft 2020-12` + `SchemaDriftDetector` lo detecten inmediatamente, aíslen el registro en `cuarentena` sin escribir `0` ni `NULL` en MySQL y muestren exactamente qué llave faltó y qué atributo nuevo apareció, sin abortar los registros válidos del mismo lote.
+2. **Detección de atributo renombrado obligatorio:** Como operador, quiero que si `lms_evaluacion` cambia el nombre de un campo obligatorio (ej. `nota_porcentual` → `calificacion_porcentaje`) sin avisar, `Draft 2020-12` + `SchemaDriftDetector` lo detecten inmediatamente, aíslen el registro en `cuarentena` sin escribir `0` ni `NULL` en MySQL y muestren exactamente qué llave faltó y qué atributo nuevo apareció, sin abortar los registros válidos del mismo lote.
 3. **Detección de atributo opcional renombrado o aditivo:** Como operador, quiero que si llega un campo inesperado en un payload con obligatorios válidos (ej. renombre de un opcional o campo aditivo nuevo), el *Tolerant Reader* lo guarde en `$.ext` y genere alerta `drift_advertencia` en lugar de ignorarlo silenciosamente.
-4. **Recuperación por alias auditado / adaptador + *Replay*:** Como operador, quiero activar el switch de demostración en el simulador (`/mock/config`), observar la cuarentena y luego registrar un alias explícito auditado (o activar la versión `v2`) y ejecutar *replay* sobre `payload_raw_json` sin perder ni una nota.
+4. **Recuperación por alias auditado / adaptador + *Replay*:** Como operador, quiero activar un escenario de cambio en el simulador (`/mock/config`), observar la cuarentena y luego registrar un alias explícito auditado (o activar la versión `v2`) y ejecutar *replay* sobre `payload_raw_json` sin perder ni una nota.
 5. **Cuarentena por `dependencia_faltante` y enriquecimiento parcial:** Como operador, quiero que si `bseuneg` o `lms_evaluacion` llegan antes que `cace_admision`/`cace_control`, el registro espere en `cuarentena` (`dependencia_faltante`) apto para *replay*, y que `bseuneg` enriquezca `beneficio_socioeconomico` sin poder alterar nombre, sede ni estatus CACE.
 6. **Rectificación `OB` → definitiva y normativa UNEG:** Como coordinador, quiero que cuando una nota `OB` pase a calificación `1..10`, quede traza inmutable en `calificacion_historial`, y que si un acta viene con evaluación `> 25%` o asistencia `< 75%` quede registrada la advertencia normativa en `detalle_evaluacion_json` sin bloquear actas cerradas.
 

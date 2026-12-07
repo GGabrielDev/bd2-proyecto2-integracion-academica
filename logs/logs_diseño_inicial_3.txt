@@ -1,0 +1,443 @@
+> /grill-me
+
+* Read: C:\Users\Juan\.agents\skills\grilling\SKILL.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\README.md
+* Ran command: List workspace files
+* Ran command: Check docs sizes and git status
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\01-alcance-y-dominio.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\02-modelo-de-datos.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\03-documento-json-y-validacion.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\04-intercambio-xml-y-seguridad.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\05-arquitectura-y-despliegue.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\06-estrategia-tdd-y-pruebas.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\07-roadmap-y-guardrails-agenticos.md
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\.gitignore
+* Ran command: Check git state and local tools
+* Ran command: Check PHP modules and local services
+* Ran command: Check logs size and WSL distros
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\logs\log_diseño_inicial_2.txt
+* Read: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\logs\log_diseño_inicial_1.txt
+* Ran command: Inspect PHP ini, extensions, gh and cli tools
+I have reviewed [README.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/README.md), [AGENTS.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/AGENTS.md), [docs/01-alcance-y-dominio.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/01-alcance-y-dominio.md) through [docs/07-roadmap-y-guardrails-agenticos.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/07-roadmap-y-guardrails-agenticos.md), the design logs, and your local Windows setup (`PHP 8.6.0` CLI without `php.ini` or `Composer`, `Node.js`, `Git`/`gh`, and no local `Docker`/`WSL`/`MySQL` detected). Currently the repository is at **Fase 0** (docs only, no implementation files yet).
+
+Since you invoked `/grill-me` without specifying a narrow topic, let's align on the goal of this interview first so we walk down the right branches of the design tree.
+
+? ¿Cuál es el objetivo principal de esta sesión de /grill-me?
+  1. (Recommended) Resolver los detalles abiertos de entorno, contratos e implementación para iniciar la Fase 1 y avanzar hacia el producto completo (Fases 1–5)
+  2. Auditar y cuestionar primero el diseño de Fase 0 (docs/01..07) buscando vacíos, contradicciones o riesgos antes de programar
+  3. Enfocarnos únicamente en definir la Fase 1 (infraestructura Docker, BD MySQL 8.4, JSON/XSD schemas y simulador /mock/*) sin cerrar aún las fases posteriores
+  4. Revisar un componente específico únicamente (especificar en Other)
+> A1: Vamos a delimitar el proyecto en base a los reglamentos de la UNEG con los siguientes parámetros: - Tema: Equipo 3 - Integración de información académica - Formato / Énfasis: API REST / JSON - Tecnologías objetivo: Ingesta y parseo de JSON e integración en MySQL - Situación: Ingesta de datos heterogéneos (estudiantes, asignaturas, inscripciones, calificaciones) procedentes de diferentes sistemas. - Reto de defensa obligatorio: La API REST cambia el nombre de un atributo del JSON. Debemos detectar el cambio de esquema para evitar que el proceso de integración falle silenciosamente. - Contexto institucional: El documento unificado de reglamentos de la UNEG está en C:\Users\Juan\Downloads\reglamentos.pdf. Léelo desde esa ruta para tomar el contexto institucional. 1. Hazme las preguntas del grilling paso a paso para delimitar el alcance del proyecto. 2. Durante las preguntas de opción múltiple, si pido que me expliques el impacto de las opciones antes de elegir, dame el detalle técnico claro para tomar la mejor decisión. 3. Si tienes herramientas o acceso a los archivos/registro de esta sesión, ve actualizando o generando en `logs/logs_diseño_inicial_3.txt` el registro de lo que ocurra en la sesión; si el historial completo de pantalla no es accesible desde tu entorno, avísame qué parte falta o qué debo copiar desde PowerShell para completarlo. 4. Al finalizar toda la delimitación, genera los archivos correspondientes en la estructura del proyecto y haz el commit/push del diseño. 5. Deja `logs/logs_diseño_inicial_3.txt` listo para subirlo en UN commit aparte.
+
+* Ran command: Check PDF and transcript log size
+* Ran command: Check Python PDF libraries
+* Read: C:\Users\Juan\Downloads\reglamentos.pdf
+* Ran command: Check CLI PDF tools and pip packages
+* Ran command: Verify transcript.jsonl accessibility
+He leído íntegramente `C:\Users\Juan\Downloads\reglamentos.pdf` (197 páginas con los reglamentos unificados de la UNEG) y también verifiqué que tengo acceso completo al registro de esta sesión en `.system_generated/logs/transcript.jsonl`, por lo que podré generar `logs/logs_diseño_inicial_3.txt` de forma íntegra para su commit aparte sin que tengas que copiar nada desde PowerShell.
+
+En los reglamentos de la UNEG destacan reglas muy concretas que impactan directamente el modelado y la integración respecto al diseño genérico actual de Fase 0:
+- **Pregrado y CIVA-UNEG** (Res. CU-O-06-290 y CU-O-08-327): Sedes (`Puerto Ordaz`, `Ciudad Bolívar`, `Guasipati`, `El Callao`), Proyectos de Carrera (`TSU` 6 semestres / `Licenciado-Ingeniero` 9 semestres), Unidades Curriculares (`UC`) con carga `2–22 UC` (o `26 UC` con índice `≥ 7.00`), lapsos regulares (`14–16` semanas) + `CIVA` (`5` semanas, máx. `2` asignaturas / `7 UC`), y los **10 estatus académicos oficiales del sistema CACE** (`activo`, `inactivo`, `no_inscrito`, `regimen_condicional`, `retiro_temporal`, `suspension_temporal`, `retiro_definitivo`, `suspension_definitiva`, `egresado`, `expulsado`).
+- **Evaluación del Desempeño Estudiantil** (Res. CU-O-06-424): Escala oficial **1 a 10 en números enteros**, nota mínima aprobatoria **6 puntos**, tabla oficial de conversión porcentual del **Art. 27** (`01–14% → 1`, ..., `55–64% → 6`, ..., `95–100% → 10`), asistencia mínima **75%**, tope de **25%** por actividad evaluativa, modelo por **competencias** y 3 momentos (`inicial`, `procesos`, `integrador`), nota de observación **`OB`**, **`NP`**, talleres de Desarrollo Humano (`0 UC`, cualitativa **`A`/`NA`**) e índice académico ponderado con 2 decimales **incluyendo reprobadas** (Art. 34).
+- **Beneficios Socioeconómicos (`BSEUNEG`) y Ayudantías/Preparadurías** (Res. CU-O-05-328, CU-O-12-622, S-O-02-066): `Beca Básica`, `Beca Residencia`, `Beca Excelencia Académica`, `Ayudantía Formación Integral`, `Preparador Docente y de Investigación`, `Estudiante Asesor`, etc.
+- **Postgrado** (Res. CU-O-11-569): Períodos trimestrales (`12–14` semanas), escala `1–10` (aprobatoria `6`, permanencia con índice **`≥ 8.00`**), alumnos `regulares`, `libres` y `oyentes`.
+
+Arranquemos por la raíz del árbol de diseño: **el alcance institucional de los reglamentos UNEG que cubrirá el integrador**. Recuerda que puedes pedirme que te explique el impacto técnico de las opciones antes de elegir.
+
+? ¿Qué alcance de los reglamentos de la UNEG debe modelar e integrar nuestro sistema (Equipo 3: estudiantes, asignaturas/unidades curriculares, inscripciones y calificaciones)?
+  1. (Recommended) Pregrado + CIVA-UNEG como núcleo relacional/JSON completo, con soporte extensible para Postgrado (trimestral, alumnos libres/oyentes, permanencia ≥ 8.00) y beneficios BSEUNEG/Preparadurías en perfil_json
+  2. Únicamente Pregrado regular (sin CIVA, sin Postgrado, sin talleres A/NA ni beneficios BSEUNEG)
+  3. Pregrado + Postgrado + módulos administrativo-financieros y de gobernanza del PDF (Aranceles en Bs., Auditoría DAIUNEG, Consejos Departamentales y Apoyo Docente)
+> A1: explicame el impacto tecnico de cada opcion antes de elegir y si hay páginas sin texto porque son imágenes, indícame qué páginas son; si puedes ver imágenes o renderizarlas, revísalas, y si no, continúa con el texto extraído sin detenerte.
+
+Primero, te confirmo el estado de lectura de `C:\Users\Juan\Downloads\reglamentos.pdf` (197 páginas):
+- **Páginas con texto embebido:** páginas **56–66** (*Reglamento de los Estudiantes*) y **90–109** (*Reglamento de Aranceles* y *Consejo Administrativo*).
+- **Páginas escaneadas sin capa de texto OCR (solo imagen):** páginas **1–55** (*Departamentos Académicos* y *Postgrado*), **67–89** (*Evaluación del Desempeño Estudiantil* y *CIVA-UNEG*) y **110–197** (*Distinciones Honoríficas*, *Auditoría Interna DAIUNEG*, *Apoyo Financiero Postgrado*, *Preparadores*, *Beca-Trabajo*, *Estudiantes Asesores*, *Asesoría COPA*, *Estudios de Pregrado* y *Asignación Socioeconómica BSEUNEG*).
+- **Revisión visual:** La herramienta de lectura me entregó las imágenes renderizadas de las 197 páginas, así que **pude leer visualmente todas las páginas escaneadas** sin perder normativa relevante *(nota: en el propio PDF falta físicamente la pág. 6 de Beca-Trabajo —arts. 14–15— entre las páginas 141 y 142)*.
+
+---
+
+### Impacto técnico de cada opción para Q1
+
+#### Opción 1 (Recommended): Pregrado + CIVA-UNEG como núcleo completo, con soporte extensible a Postgrado y BSEUNEG en `perfil_json`
+- **Impacto en MySQL 8.4 (`database/migrations/`):**
+  - `estudiantes`: incorpora `cedula` / `carnet`, `sede` (`Puerto Ordaz`, `Ciudad Bolívar`, `Guasipati`, `El Callao`), `nivel_estudio` (`pregrado_tsu`, `pregrado_profesional`, `postgrado`), `tipo_alumno` (`aspirante`, `regular`, `especial`, `libre`, `oyente`), los **10 estatus CACE** (`activo`, `inactivo`, `no_inscrito`, `regimen_condicional`, `retiro_temporal`, `suspension_temporal`, `retiro_definitivo`, `suspension_definitiva`, `egresado`, `expulsado`) y columna `VIRTUAL` indexada sobre `perfil_json->'$.beneficio_socioeconomico.tipo'` (`BSEUNEG`, preparadurías, becas).
+  - `periodos_academicos`: `tipo_lapso` (`semestre_regular`, `civa_intensivo`, `trimestre_postgrado`, `modular_postgrado`).
+  - `asignaturas` (Unidades Curriculares): `tipo_unidad` (`regular`, `taller_desarrollo_humano`, `proyecto_investigacion`), `creditos` (`0` permitido para talleres sin UC hasta `20`), `area_conocimiento` / `departamento`.
+  - `inscripciones`: `intento_numero` (para rastrear 2da/3ra vez en Régimen Condicional), `modalidad_cursado` (`presencial`, `tutorial`, `distancia`, `extraordinaria`), `estado_inscripcion` (`inscrito`, `retirado`, `aprobado`, `reprobado`, `abandono`, `observacion_ob`).
+  - `calificaciones`: soporta escala entera oficial UNEG `1..10` (`>= 6` aprobatoria), conversión porcentual Art. 27, marcas `OB`/`NP`/`A`/`NA`, `porcentaje_asistencia` (`>= 75%` pregrado / `80%` postgrado) y `detalle_evaluacion_json` con momentos (`inicial`, `procesos`, `integrador`), competencias y tope de `25%` por evaluación.
+- **Impacto en JSON Schemas, Adaptadores y Consultas:**
+  - Los esquemas `Draft 2020-12` y el modelo canónico reflejan fielmente el dominio UNEG sin inflar tablas relacionales con reglas administrativas ajenas.
+  - Los adaptadores versionados (`v1`/`v2`) y el detector de *schema drift* siguen centrados en el corazón del proyecto (**Equipo 3: estudiantes, asignaturas, inscripciones, calificaciones**), manteniendo manejable el presupuesto TDD (~150 pruebas en 4 niveles).
+- **Riesgo / Complejidad:** Medio-bajo; exige validaciones condicionales claras (ej. talleres `0 UC` con nota `A`/`NA` vs unidades curriculares regulares `1..10`, o umbral de permanencia `8.00` en postgrado vs `6.00` aprobatorio).
+
+#### Opción 2: Únicamente Pregrado regular (sin CIVA, sin Postgrado, sin talleres `A/NA` ni BSEUNEG)
+- **Impacto en MySQL y Schemas:**
+  - DDL y JSON Schemas ligeramente más simples (`creditos BETWEEN 1 AND 20`, solo escala entera `1..10`, solo `semestre_regular`, sin beneficios BSEUNEG en `perfil_json` o con un campo genérico de beca).
+  - Se pierde el uso natural de la columna `VIRTUAL` indexada sobre beneficios `BSEUNEG` (habría que inventar otra propiedad JSON para demostrar consultas indexadas por perfil) y se dejan fuera casos reales del PDF útiles como *border cases* en pruebas (talleres `0 UC` con `A/NA`, `CIVA` con máx. `7 UC`/2 materias, Postgrado `>=8.00`).
+- **Riesgo / Complejidad:** Bajo en código, pero **menos representativo del PDF unificado de la UNEG** si el evaluador pregunta por CIVA, Postgrado, talleres de Desarrollo Humano o BSEUNEG que están explícitamente en `reglamentos.pdf`.
+
+#### Opción 3: Pregrado + Postgrado + módulos administrativo-financieros y de gobernanza del PDF (Aranceles, DAIUNEG, Consejos, Apoyo Docente)
+- **Impacto en MySQL, API y TDD:**
+  - Obliga a añadir ~10–15 tablas fuera del alcance del tema (*pagos/aranceles en bolívares históricos de 1998*, *actas de auditoría fiscal DAIUNEG*, *elecciones de Jefes de Departamento*, *viáticos y pasajes docentes*, *cuórum del Consejo Administrativo*).
+  - Multiplica por 3x–4x los endpoints `/api/v1`, esquemas JSON, adaptadores, vistas React y el presupuesto de pruebas TDD, desviando el foco de **Equipo 3 (integración API REST/JSON de estudiantes, asignaturas, inscripciones y calificaciones + detección de cambio de atributo)**.
+- **Riesgo / Complejidad:** Alto riesgo de sobreingeniería y dilución frente al reto obligatorio de defensa.
+
+---
+
+Con este detalle técnico, ¿qué alcance institucional de la UNEG elegimos?
+
+? Conociendo el impacto técnico de cada alternativa, ¿qué alcance de los reglamentos de la UNEG fijamos para el proyecto?
+  1. (Recommended) Pregrado + CIVA-UNEG como núcleo relacional/JSON completo, con soporte extensible para Postgrado (trimestral, libres/oyentes, permanencia ≥ 8.00) y beneficios BSEUNEG/Preparadurías en perfil_json
+  2. Únicamente Pregrado regular (sin CIVA, sin Postgrado, sin talleres A/NA ni beneficios BSEUNEG)
+  3. Pregrado + Postgrado + módulos administrativo-financieros y de gobernanza del PDF (Aranceles, DAIUNEG, Consejos y Apoyo Docente)
+> A1: (Recommended) Pregrado + CIVA-UNEG como núcleo relacional/JSON completo, con soporte extensible para Postgrado (trimestral, libres/oyentes, permanencia ≥ 8.00) y beneficios BSEUNEG/Preparadurías en perfil_json
+
+Excelente, queda fijado ese alcance UNEG (**Pregrado + CIVA-UNEG** como núcleo completo, con extensibilidad para **Postgrado** y beneficios **BSEUNEG/Preparadurías**).
+
+El siguiente punto del árbol es definir **qué sistemas fuente heterogéneos (APIs REST)** simularemos y consumiremos, y cómo se reparte la autoridad (*Source of Truth*) sobre `estudiantes`, `asignaturas` (unidades curriculares), `inscripciones` y `calificaciones`. En `reglamentos.pdf` aparecen explícitamente **CACE** (Admisión y Control de Estudios), **BSEUNEG** (Sistema Automatizado de Beneficios Socioeconómicos) y el entorno de evaluación docente (**LMS / Actas**).
+
+? ¿Cómo estructuramos los sistemas fuente (APIs REST) y la precedencia Source of Truth bajo el contexto de la UNEG?
+  1. (Recommended) 4 fuentes UNEG alineadas a los reglamentos: cace_admision (identidad estudiante), bseuneg (enriquecimiento de becas/ayudantías en perfil_json), cace_control (unidades curriculares, lapsos e inscripciones) y lms_evaluacion v1/v2 (calificaciones, competencias y reto de cambio de atributo)
+  2. 3 fuentes UNEG consolidadas: cace_admision (identidad + beneficios BSEUNEG juntos), cace_control (unidades curriculares e inscripciones) y lms_evaluacion v1/v2 (calificaciones)
+  3. Mantener los 3 códigos genéricos actuales (admision, matricula, lms) en rutas/contratos y adaptar únicamente los datos y reglas internas a la UNEG
+> A1: (Recommended) 4 fuentes UNEG alineadas a los reglamentos: cace_admision (identidad estudiante), bseuneg (enriquecimiento de becas/ayudantías en perfil_json), cace_control (unidades curriculares, lapsos e inscripciones) y lms_evaluacion v1/v2 (calificaciones, competencias y reto de cambio de atributo)
+
+Listo: trabajaremos con esas **4 fuentes REST alineadas a la UNEG** (`cace_admision`, `bseuneg`, `cace_control` y `lms_evaluacion` `v1`/`v2`), respetando precedencia por dominio y enriquecimiento parcial de `perfil_json`.
+
+Ahora definamos el **modelo de calificación y reglas de evaluación UNEG** (Res. CU-O-06-424 y CU-O-11-569): escala entera **`1..10`** con aprobación **`≥ 6`**, tabla oficial de conversión porcentual del **Art. 27** (`01–14% → 1`, ..., `55–64% → 6`, ..., `95–100% → 10`), notas **`OB`** (Observación), **`NP`** (No Presentó), **`A`/`NA`** en talleres de `0 UC`, tope del **`25%`** por evaluación, **`75%`** mínimo de asistencia (`80%` en postgrado) e índice académico ponderado con 2 decimales incluyendo reprobadas (Art. 34).
+
+¿Qué nivel de rigor reglamentario debe aplicar el integrador al normalizar y validar calificaciones?
+
+? ¿Cómo debe implementar el integrador las reglas de calificación y evaluación del reglamento UNEG?
+  1. (Recommended) Escala oficial UNEG 1..10 entera (tabla Art. 27) + soporte a OB/NP/A/NA + cálculo de Índice Académico (Art. 34), registrando advertencias normativas no bloqueantes si una actividad excede 25% o asistencia < 75%/80%
+  2. Escala oficial UNEG 1..10 + OB/NP/A/NA con rechazo estricto a cuarentena si un registro viola el tope de 25% por evaluación o inconsistencia entre asistencia < 75% y estado aprobado
+  3. Mantener escala decimal continua 0.00–10.00 (división /10 simple) sin tabla Art. 27 ni marcas especiales OB/NP/A/NA
+> A1: Explícame el impacto técnico de cada opción antes de elegir
+
+Aquí tienes el impacto técnico detallado de cada alternativa para **Q3**:
+
+### 1. Opción 1 *(Recommended)*: Escala oficial UNEG `1..10` entera (Art. 27) + `OB`/`NP`/`A`/`NA` + Índice Académico (Art. 34) + advertencias normativas no bloqueantes
+- **Impacto en MySQL 8.4 (`calificaciones`):**
+  - Se reemplaza el rango genérico `0.00–10.00` por `nota_definitiva TINYINT UNSIGNED NULL` con `CHECK (nota_definitiva IS NULL OR nota_definitiva BETWEEN 1 AND 10)` y `nota_porcentual DECIMAL(5,2) NULL` (`0.00–100.00` para conservar la trazabilidad porcentual antes de discretizar al entero).
+  - Se añaden `tipo_resultado ENUM('numerica','OB','NP','A','NA')` y `porcentaje_asistencia DECIMAL(5,2) NULL`, y `estado_aprobacion` cubre `aprobado`, `reprobado`, `observacion_ob`, `no_presento`, `en_curso`.
+  - El **Índice Académico (Art. 34)** se calcula directo en SQL como `ROUND(SUM(c.nota_definitiva * a.creditos) / NULLIF(SUM(a.creditos), 0), 2)` filtrando `c.nota_definitiva IS NOT NULL AND a.creditos > 0`: esto excluye automáticamente `OB`, `NP` y talleres de `0 UC`, pero **incluye las unidades curriculares reprobadas (`1..5`)**, tal como exige el reglamento.
+  - Cuando una nota `OB` pasa luego a definitiva `1..10`, `calificacion_historial` registra la transición de forma atómica.
+- **Impacto en Adaptadores PHP y JSON Schema:**
+  - Un servicio de dominio (`UnegGradeConverter`) implementa la tabla exacta del Art. 27 (`01–14% → 1`, ..., `55–64% → 6`, ..., `95–100% → 10`, y abandono sin acumulado `→ 1`).
+  - Si un evento trae una evaluación `> 25%` (Art. 10) o `asistencia < 75%` (`< 80%` en postgrado), **sí se integra**, pero queda marcada en `detalle_evaluacion_json.alertas_reglamentarias[]` (y en auditoría) sin bloquear el lote.
+- **Impacto en TDD:** Habilita casos límite reglamentarios muy sólidos (`54.99% → 5 reprobado` vs `55.00% → 6 aprobado`, conversión `OB → definitiva`, talleres `0 UC` con `A`/`NA`).
+
+### 2. Opción 2: Escala UNEG `1..10` + `OB`/`NP`/`A`/`NA` con rechazo estricto a cuarentena ante violaciones normativas
+- **Impacto en Pipeline y Riesgo Operativo:**
+  - Mezcla **validación estructural de contrato JSON** (Draft 2020-12) con **reglas de negocio del sistema origen**.
+  - **Riesgo alto de falsos positivos:** en la UNEG existen actas válidas por equivalencia, pruebas extraordinarias o excepciones aprobadas por Consejo donde la ponderación o asistencia presencial del LMS difiere del caso estándar. Mandarlas a `cuarentena` impediría integrar estudiantes aprobados y ensuciaría la cola de cuarentena (cuyo foco principal en la defensa debe ser el **cambio de esquema / atributo renombrado**).
+
+### 3. Opción 3: Mantener escala decimal `0.00–10.00` (división `/10` simple) sin tabla Art. 27 ni `OB`/`NP`/`A`/`NA`
+- **Impacto Técnico y de Dominio:**
+  - Mantiene intacto el esquema actual genérico de Fase 0 (`DECIMAL(5,2)` `0.00–10.00`).
+  - **Contradicción directa con `reglamentos.pdf`:** en UNEG la definitiva no lleva decimales ni existe el `0` como nota regular (`1..10`, mínima aprobatoria `6`, `55–64% → 6`), y quedarían fuera `OB`, `NP` y talleres `A`/`NA`. En una defensa usando los reglamentos UNEG, un `8.65` definitivo o un `5.5` dividido entre `10` sería inconsistente con la normativa oficial.
+
+---
+
+Con esto claro, ¿qué alternativa eliges para las reglas de calificación?
+
+? Conociendo el impacto técnico, ¿cómo debe implementar el integrador las reglas de calificación y evaluación del reglamento UNEG?
+  1. (Recommended) Escala oficial UNEG 1..10 entera (tabla Art. 27) + soporte a OB/NP/A/NA + cálculo de Índice Académico (Art. 34), registrando advertencias normativas no bloqueantes si una actividad excede 25% o asistencia < 75%/80%
+  2. Escala oficial UNEG 1..10 + OB/NP/A/NA con rechazo estricto a cuarentena si un registro viola el tope de 25% por evaluación o inconsistencia entre asistencia < 75% y estado aprobado
+  3. Mantener escala decimal continua 0.00–10.00 (división /10 simple) sin tabla Art. 27 ni marcas especiales OB/NP/A/NA
+> A1: (Recommended) Escala oficial UNEG 1..10 entera (tabla Art. 27) + soporte a OB/NP/A/NA + cálculo de Índice Académico (Art. 34), registrando advertencias normativas no bloqueantes si una actividad excede 25% o asistencia < 75%/80%
+
+Excelente decisión: adoptaremos la escala oficial UNEG **`1..10` entera (Art. 27)** con `OB`/`NP`/`A`/`NA`, cálculo de **Índice Académico (Art. 34)** y advertencias normativas no bloqueantes.
+
+Ahora pasemos al **Reto de Defensa Obligatorio**: *"La API REST cambia el nombre de un atributo del JSON. Debemos detectar el cambio de esquema para evitar que el proceso de integración falle silenciosamente."*
+
+Hay dos escenarios distintos cuando una API externa renombra un atributo:
+1. Renombre de un campo **obligatorio** sin avisar (ej. `nota_porcentual` pasa a llamarse `calificacion_porcentaje` dentro del mismo endpoint/versión).
+2. Renombre de un campo **opcional** (ej. `porcentaje_asistencia` pasa a llamarse `asistencia_pct`), donde un validador permisivo o un `?? null` lo ignoraría silenciosamente.
+
+¿Cómo debe reaccionar el integrador ante un cambio de nombre de atributo en la API REST?
+
+? ¿Qué comportamiento debe tener el detector de cambio de esquema frente al reto obligatorio (renombre de un atributo JSON en la API REST)?
+  1. (Recommended) Detección por registro con doble barrera: renombre de obligatorio → cuarentena inmediata con diagnóstico exacto (faltante + atributo desconocido candidato) sin abortar registros válidos; renombre/adición de opcional → Tolerant Reader (ext) + alerta drift_advertencia; más switch en simulador /mock/* y Replay tras adaptar contrato
+  2. Rechazo atómico del lote completo (fail-fast): si cualquier atributo del JSON cambia de nombre (obligatorio u opcional) respecto al contrato estricto, se aborta y rechaza todo el lote sin integrar ningún registro
+  3. Auto-reparación heurística en caliente: si desaparece un campo esperado y aparece otro del mismo tipo, el integrador intenta inferir el mapeo automáticamente y persiste con solo una advertencia
+> A1: Explícame el impacto técnico de cada opción antes de elegir
+
+Aquí tienes el detalle técnico de cada alternativa para **Q4** (el reto obligatorio de cambio de nombre de un atributo JSON):
+
+### 1. Opción 1 *(Recommended)*: Detección por registro con doble barrera (`SchemaDriftDetector` + Cuarentena / `Tolerant Reader` + *Replay*)
+- **Cómo funciona internamente:**
+  - **Renombre de atributo obligatorio:** `opis/json-schema` (Draft 2020-12) rechaza el registro porque falta una propiedad de `required`. En paralelo, un componente `SchemaDriftDetector` compara las llaves recibidas contra las llaves esperadas del contrato y genera el diagnóstico exacto en `errores_json` (ej. `missing_required: ["nota_porcentual"]`, `unexpected_keys: ["calificacion_porcentaje"]`) con **JSON Pointer** y error **RFC 9457**. El registro se guarda intacto en `ingesta_eventos` (`payload_raw_json`, `estado = 'cuarentena'`) **sin ejecutar `INSERT`/`UPDATE` en tablas académicas** (cero `0` o `NULL` por defecto). Los demás registros válidos del mismo lote sí se integran y `ingesta_lotes` refleja `total_cuarentena > 0`.
+  - **Renombre o adición de atributo opcional:** Aunque `required` no falle, `SchemaDriftDetector` detecta toda llave fuera de la lista blanca del contrato (`unexpected_keys`). En lugar de descartarla con `?? null`, `TolerantReader` la preserva en `$.ext` y marca `estado = 'drift_advertencia'`, levantando una alerta visible para distinguir entre atributo nuevo legítimo vs. renombre silencioso de un opcional.
+  - **Flujo de defensa en vivo:** El simulador `/mock/*` incluye un interruptor (ej. `?simular_cambio_atributo=1` o `v1` vs `v2`). Al activarlo, la UI/API muestra de inmediato la detección y la cuarentena; luego, al activar el adaptador o mapeo actualizado, ejecutas **`replay`** desde `payload_raw_json` y recuperas los registros sin pérdida de datos.
+- **Alineación:** Cumple al 100% el pipeline obligatorio e invariante de cuarentena por registro definido en `AGENTS.md`.
+
+### 2. Opción 2: Rechazo atómico del lote completo (`fail-fast` de lote entero)
+- **Impacto Técnico:**
+  - Si al menos un registro del JSON recibido trae un atributo renombrado o desconocido, aborta el lote entero antes de integrar cualquier fila válida (`ROLLBACK` total, `estado_lote = 'fallido'`).
+  - **Ventaja:** Simplicidad de "todo o nada".
+  - **Desventajas clave:** (1) Un único registro malformado detiene la integración de cientos de estudiantes válidos; (2) **contradice el Invariante 2 de `AGENTS.md`** (*"Un registro breaking debe aislarse en cuarentena sin abortar los registros válidos del mismo lote"*). *(Nota: con la Opción 1, si el 100% de registros del endpoint cambian de atributo en la demo, igualmente 0 registros tocan `calificaciones` y todos quedan en cuarentena).*
+
+### 3. Opción 3: Auto-reparación heurística en caliente
+- **Impacto Técnico:**
+  - Si falta un campo y sobra otro del mismo tipo (`number` o `string`), intenta adivinar que es un renombre y lo escribe directamente en MySQL.
+  - **Riesgo crítico:** Puede provocar **corrupción silenciosa de actas** (por ejemplo, confundir `porcentaje_asistencia` con `porcentaje_inasistencia` o `nota_parcial` con `nota_definitiva` al ser ambos numéricos `0..100`) y rompe el determinismo exigido por TDD y por el reto de defensa.
+
+---
+
+Con este detalle técnico, ¿qué estrategia fijamos para el detector de cambio de esquema?
+
+? Conociendo el impacto técnico, ¿qué comportamiento debe tener el detector de cambio de esquema frente al reto obligatorio (renombre de un atributo JSON en la API REST)?
+  1. (Recommended) Detección por registro con doble barrera: renombre de obligatorio → cuarentena inmediata con diagnóstico exacto (faltante + atributo desconocido candidato) sin abortar registros válidos; renombre/adición de opcional → Tolerant Reader (ext) + alerta drift_advertencia; más switch en simulador /mock/* y Replay tras adaptar contrato
+  2. Rechazo atómico del lote completo (fail-fast): si cualquier atributo del JSON cambia de nombre (obligatorio u opcional) respecto al contrato estricto, se aborta y rechaza todo el lote sin integrar ningún registro
+  3. Auto-reparación heurística en caliente: si desaparece un campo esperado y aparece otro del mismo tipo, el integrador intenta inferir el mapeo automáticamente y persiste con solo una advertencia
+> A1: (Recommended) Detección por registro con doble barrera: renombre de obligatorio → cuarentena inmediata con diagnóstico exacto (faltante + atributo desconocido candidato) sin abortar registros válidos; renombre/adición de opcional → Tolerant Reader (ext) + alerta drift_advertencia; más switch en simulador /mock/* y Replay tras adaptar contrato
+
+Perfecto, queda definida la **detección por registro con doble barrera** (`SchemaDriftDetector` + cuarentena / *Tolerant Reader* `ext` + *Replay* + switch demostrable en `/mock/*`).
+
+Ahora pasemos a la **dependencia referencial y orden de llegada entre las 4 fuentes UNEG**: puede ocurrir que el operador sincronice primero `lms_evaluacion` o `bseuneg` antes de sincronizar `cace_admision` o `cace_control`, llegando una calificación o beca para un estudiante o inscripción que todavía no existe en MySQL.
+
+¿Cómo debe responder el integrador ante una dependencia faltante entre fuentes?
+
+? ¿Qué estrategia adoptamos cuando llega un evento de bseuneg, cace_control o lms_evaluacion cuya entidad padre (estudiante o inscripción) aún no existe en MySQL?
+  1. (Recommended) Aislar el registro en cuarentena con motivo dependencia_faltante (apto para Replay automático al sincronizar CACE) + ofrecer acción de Sincronización Completa en orden topológico (cace_admision → bseuneg → cace_control → lms_evaluacion)
+  2. Crear registros provisionales (stubs) en estudiantes/inscripciones con bandera provisional y baja precedencia para que CACE los sobrescriba después
+  3. Rechazar el evento con error 409 definitivo sin almacenarlo para replay, exigiendo al operador reconsultar la API origen más tarde
+> A1: (Recommended) Aislar el registro en cuarentena con motivo dependencia_faltante (apto para Replay automático al sincronizar CACE) + ofrecer acción de Sincronización Completa en orden topológico (cace_admision → bseuneg → cace_control → lms_evaluacion)
+
+Queda fijado el manejo de **cuarentena por `dependencia_faltante` + *Replay*** junto con la acción de **Sincronización Completa en orden topológico** (`cace_admision → bseuneg → cace_control → lms_evaluacion`).
+
+En los reglamentos de la UNEG conviven la **Cédula de Identidad (`C.I.`)** —usada en CIVA, Preparadurías y BSEUNEG— y el **Carnet / Expediente** universitario (Reglamento de Aranceles, Art. 30). Además, en integración de sistemas heterogéneos es común que una plataforma identifique al estudiante por `carnet` y otra por `cedula`.
+
+¿Cómo modelamos la clave natural de identificación del estudiante entre MySQL y las 4 APIs?
+
+? ¿Cómo definimos la clave natural de identificación del estudiante entre las 4 fuentes UNEG y MySQL?
+  1. (Recommended) Doble clave natural única en estudiantes (cedula UNIQUE + carnet UNIQUE): cace_admision registra ambas y las demás fuentes pueden referenciar por carnet o por cedula según el contrato de su adaptador
+  2. Solo carnet como clave única transversal en todas las APIs, dejando cedula únicamente como atributo informativo dentro de perfil_json
+  3. Solo cedula como clave única transversal en todas las APIs y eliminar carnet del esquema
+> A1: Explícame el impacto técnico de cada opción antes de elegir
+
+Aquí tienes el impacto técnico de cada alternativa para **Q6**:
+
+### 1. Opción 1 *(Recommended)*: Doble clave natural única (`cedula` `UNIQUE` + `carnet` `UNIQUE`)
+- **Impacto en MySQL 8.4 (`estudiantes`):**
+  - Se añaden ambas columnas indexadas con `UNIQUE` (`cedula VARCHAR(20) NOT NULL` + `carnet VARCHAR(30) NOT NULL` o `NULL` para aspirantes aún sin carnet). Las consultas por cualquiera de las dos resuelven por índice único (`const`).
+  - Se mantiene la restricción de integridad contra colisiones cruzadas: si `cace_admision` envía una `cedula` existente asociada a otro `carnet`, el repositorio detecta el conflicto de identidad (`identity_mismatch`) y lo manda a cuarentena/auditoría antes de disparar un `1062 Duplicate entry` crudo de MySQL.
+- **Impacto en Adaptadores y Heterogeneidad:**
+  - Permite que `bseuneg` identifique al estudiante por `cedula` (como exige su reglamento en `reglamentos.pdf`), `cace_control` por `carnet` y `lms_evaluacion` por `carnet` o `cedula`, demostrando integración real entre sistemas que no comparten exactamente el mismo identificador.
+- **Impacto en API y Endpoints:**
+  - Mantiene intactas las rutas `/api/v1/academico/estudiantes/{carnet}/kardex` (con opción de resolver también por `cedula`).
+
+### 2. Opción 2: Solo `carnet` como clave única transversal (`cedula` dentro de `perfil_json`)
+- **Impacto Técnico:**
+  - Simplifica el `UPSERT` a una sola llave y evita verificar colisiones entre dos identificadores.
+  - **Desventaja:** En los reglamentos de la UNEG (`BSEUNEG`, `Preparadores`, `CIVA`), el identificador estándar de trámites es la **Cédula de Identidad (`C.I.`)**. Si la `cedula` queda solo dentro de `perfil_json` sin columna indexada, `bseuneg` no podría localizar al estudiante eficientemente por cédula sin un *full table scan* (o crear otra columna `VIRTUAL UNIQUE`), y las 4 APIs parecerían acopladas a un mismo ID interno.
+
+### 3. Opción 3: Solo `cedula` como clave única transversal (eliminar `carnet`)
+- **Impacto Técnico:**
+  - También simplifica el `UPSERT` a una sola llave.
+  - **Desventajas:** (1) Elimina el identificador académico interno (`carnet`, contemplado en el Reglamento de Aranceles Art. 30) y dificulta modelar cambios de documento (`E-` a `V-`) o carreras paralelas (Art. 21 Pregrado); (2) obliga a reescribir todos los endpoints, ejemplos y pruebas de Fase 0 centrados en `{carnet}`; (3) pierde heterogeneidad entre las APIs simuladas.
+
+---
+
+Con este detalle técnico, ¿qué estrategia de clave natural adoptamos para `estudiantes`?
+
+? Conociendo el impacto técnico, ¿cómo definimos la clave natural de identificación del estudiante entre las 4 fuentes UNEG y MySQL?
+  1. (Recommended) Doble clave natural única en estudiantes (cedula UNIQUE + carnet UNIQUE): cace_admision registra ambas y las demás fuentes pueden referenciar por carnet o por cedula según el contrato de su adaptador
+  2. Solo carnet como clave única transversal en todas las APIs, dejando cedula únicamente como atributo informativo dentro de perfil_json
+  3. Solo cedula como clave única transversal en todas las APIs y eliminar carnet del esquema
+> A1: Solo cedula como clave única transversal en todas las APIs y eliminar carnet del esquema
+
+Anotado: **`cedula` será la única clave natural transversal** del estudiante en MySQL y en todas las APIs, eliminando `carnet` del esquema (y actualizando los endpoints y ejemplos para usar `{cedula}`).
+
+Los documentos actuales del repositorio ya incluyen pilares técnicos heredados del diseño previo (MySQL 8.4 con `VIRTUAL` + Multivaluado + `FULLTEXT` + `JSON_TABLE`, `opis/json-schema` Draft 2020-12, Slim 4 + PDO puro, React + TypeScript, XML/XSD anti-XXE, `ArchiveStorageInterface`, Argon2id + RBAC, RFC 9457, Docker Compose + Caddy TLS y matriz TDD en 4 niveles).
+
+Dado que el énfasis de este proyecto es **API REST / JSON + Ingesta/Parseo JSON + MySQL + Reto de cambio de atributo**, ¿mantenemos todos esos pilares técnicos adaptados al dominio UNEG o ajustamos el alcance?
+
+? ¿Qué pilares técnicos del diseño existente conservamos al rediseñar el proyecto para la UNEG?
+  1. (Recommended) Mantener todos los pilares técnicos actuales (MySQL 8.4 + JSON Schema Draft 2020-12 + Slim 4/PDO + React/TS + XML/XSD anti-XXE + ArchiveStorageInterface + Argon2id/RBAC + RFC 9457 + Docker Compose/Caddy + TDD 4 niveles), actualizando íntegramente el dominio, DDL, endpoints y ejemplos a la UNEG y al reto de defensa
+  2. Mantener el núcleo API REST/JSON + MySQL 8.4 + React/TS + Auth/RFC 9457 + Docker + TDD, pero simplificar/eliminar XML/XSD y ArchiveStorageInterface por quedar fuera del énfasis JSON/MySQL del Equipo 3
+  3. Reducir el alcance a un backend PHP Slim 4 + MySQL 8.4 + JSON Schema enfocado en API REST/JSON y pruebas automatizadas, dejando el frontend React como consola mínima sin almacenamiento externo ni XML
+> A1: (Recommended) Mantener todos los pilares técnicos actuales (MySQL 8.4 + JSON Schema Draft 2020-12 + Slim 4/PDO + React/TS + XML/XSD anti-XXE + ArchiveStorageInterface + Argon2id/RBAC + RFC 9457 + Docker Compose/Caddy + TDD 4 niveles), actualizando íntegramente el dominio, DDL, endpoints y ejemplos a la UNEG y al reto de defensa
+
+Todos los pilares técnicos de Fase 0 se mantienen intactos y serán adaptados al dominio **UNEG** y al uso de **`cedula`**.
+
+Ahora bajemos al diseño concreto de la **demostración en vivo del Reto de Defensa** en nuestro simulador `/mock/*` y el flujo de recuperación (*Replay*):
+Cuando durante la defensa la API REST cambie el nombre de un atributo del JSON (por ejemplo, `nota_porcentual` pasa a `calificacion_porcentaje`), ¿cómo modelamos el simulador y la resolución posterior del evento en cuarentena?
+
+? ¿Cómo diseñamos la mecánica de demostración y recuperación del cambio de atributo en el simulador /mock/* y el pipeline de Replay?
+  1. (Recommended) Simulador con toggle en vivo (?simular_cambio_atributo=1 y estado configurable para demo desde UI/API) + endpoints v1/v2; tras detectar y cuarentenar el renombre, el operador puede activar un alias explícito o versión de adaptador declarada y ejecutar Replay desde payload_raw_json sin perder datos
+  2. Simulador con query param (?simular_cambio_atributo=1) + v1/v2, pero la recuperación de un renombre inesperado exige estrictamente desplegar un nuevo adaptador versionado en PHP antes de ejecutar Replay (cero alias configurables en BD)
+  3. Sin toggle en v1: simular el cambio únicamente cambiando la URL del sistema fuente desde /mock/.../v1 hacia un endpoint /mock/.../v2 incompatible sin adaptador registrado
+> A1: Explícame el impacto técnico de cada opción antes de elegir
+
+Aquí tienes el impacto técnico de cada opción para **Q8**:
+
+### 1. Opción 1 *(Recommended)*: Simulador con toggle en vivo + `v1`/`v2` + recuperación con alias explícito o versión de adaptador + *Replay*
+- **Impacto en Backend y BD (`sistemas_fuente` / `Application`):**
+  - El simulador `/mock/lms-evaluacion/v1/calificaciones` funciona normalmente con el contrato `v1`, y al activar el toggle de demo (por parámetro `?simular_cambio_atributo=1` o desde un control en la UI hacia `/mock/config`) empieza a devolver un atributo renombrado (ej. `calificacion_porcentaje` en lugar de `nota_porcentual`).
+  - Se añade soporte en el adaptador/registro de contratos para **reglas de alias explícitas aprobadas por `admin`/`operador`** (guardadas en `sistemas_fuente.config_json` y trazadas en `auditoria_eventos`), además de los adaptadores versionados en código (`v1` y `v2`).
+  - **Invariante garantizado:** El alias nunca salta la validación; el payload remapeado siempre pasa por el **validador Draft 2020-12** y las reglas UNEG antes de ejecutar PDO.
+- **Impacto en la Defensa en Vivo:**
+  - Te permite demostrar el ciclo completo **sin editar código ni reiniciar contenedores durante la presentación**: (1) ingesta normal → (2) activas cambio de atributo en la API → (3) el integrador lo detecta y lo manda a cuarentena con diagnóstico JSON Pointer (cero fallos silenciosos) → (4) registras el alias aprobado o cambias a la versión `v2` y ejecutas **Replay** desde `payload_raw_json` recuperando todas las calificaciones.
+
+### 2. Opción 2: Recuperación estrictamente editando/desplegando código PHP (cero alias declarables)
+- **Impacto Técnico:**
+  - Todo mapeo de atributos reside exclusivamente en clases PHP versionadas (`LmsEvaluacionV1Adapter`, `LmsEvaluacionV2Adapter`), con máximo control por Git y pruebas unitarias.
+  - **Desventaja en Defensa:** La detección y cuarentena funcionan igual, pero para recuperar con *Replay* el cambio inesperado del atributo en `v1` tendrías que modificar código PHP en vivo frente al jurado (o limitar el *Replay* únicamente a cambiar entre una versión `v1` y una `v2` pre-programadas).
+
+### 3. Opción 3: Sin toggle en `v1`; simular el cambio cambiando la URL de `/v1` a un `/v2` incompatible
+- **Impacto Técnico:**
+  - **Desventaja:** Cambiar de `/v1` a `/v2` en la URL ya anuncia explícitamente un cambio de versión de endpoint, lo cual representa menos fielmente el reto real de defensa (*una API REST en producción cambia el nombre de un atributo JSON inesperadamente*). Además obliga a reconfigurar `endpoint_base` solo para provocar el error.
+
+---
+
+Con este detalle técnico, ¿qué mecánica elegimos para el simulador y el *Replay*?
+
+? Conociendo el impacto técnico, ¿cómo diseñamos la mecánica de demostración y recuperación del cambio de atributo en el simulador /mock/* y el pipeline de Replay?
+  1. (Recommended) Simulador con toggle en vivo (?simular_cambio_atributo=1 y estado configurable para demo desde UI/API) + endpoints v1/v2; tras detectar y cuarentenar el renombre, el operador puede activar un alias explícito o versión de adaptador declarada y ejecutar Replay desde payload_raw_json sin perder datos
+  2. Simulador con query param (?simular_cambio_atributo=1) + v1/v2, pero la recuperación de un renombre inesperado exige estrictamente desplegar un nuevo adaptador versionado en PHP antes de ejecutar Replay (cero alias configurables en BD)
+  3. Sin toggle en v1: simular el cambio únicamente cambiando la URL del sistema fuente desde /mock/.../v1 hacia un endpoint /mock/.../v2 incompatible sin adaptador registrado
+> A1: (Recommended) Simulador con toggle en vivo (?simular_cambio_atributo=1 y estado configurable para demo desde UI/API) + endpoints v1/v2; tras detectar y cuarentenar el renombre, el operador puede activar un alias explícito o versión de adaptador declarada y ejecutar Replay desde payload_raw_json sin perder datos
+
+Queda aprobada esa mecánica de demo en vivo y recuperación con alias explícito / adaptador versionado + *Replay*.
+
+Pasemos a la rama de **Seguridad y Control de Acceso (RBAC)** en la API y la interfaz web:
+Las operaciones de escritura e integración (`/api/v1/ingesta/*`, *replay* de cuarentena, importación XML, configuración de fuentes/alias y almacenamientos) requieren autenticación con **Argon2id + cookie `HttpOnly` + RBAC** (`operador_integracion` / `admin`). La duda abierta es cómo manejar el perfil **`consulta`** (Kardex JSON/HTML, consultas `VIRTUAL`/Multivaluado/`FULLTEXT`/`JSON_TABLE` y exportación de actas).
+
+¿Cómo prefieres configurar el acceso de lectura (`consulta`)?
+
+? ¿Qué política de acceso aplicamos al rol consulta (lectura académica y reportes) en la API y la SPA?
+  1. (Recommended) Lectura pública/académica directa en la SPA y endpoints de consulta (/api/v1/academico/* y /export/acta) con datos simulados UNEG, reservando el login Argon2id + RBAC para operador_integracion y admin (y protegiendo todas las rutas de ingesta, cuarentena, alias y configuración)
+  2. Autenticación obligatoria incluso para el rol consulta (el portal muestra primero pantalla de login para los 3 roles: consulta, operador_integracion y admin)
+  3. Lectura pública solo para catálogo/estadísticas agregadas (asignaturas, rendimiento JSON_TABLE y competencias), exigiendo login (incluso rol consulta) para consultar el Kardex individual por cédula
+> A1: Lectura pública solo para catálogo/estadísticas agregadas (asignaturas, rendimiento JSON_TABLE y competencias), exigiendo login (incluso rol consulta) para consultar el Kardex individual por cédula
+
+Excelente criterio de privacidad: **catálogo y estadísticas agregadas públicas**, y **login obligatorio (`consulta` / `operador_integracion` / `admin`) para consultar Kardex individuales por `cedula`**.
+
+Pasemos a la rama de **Almacenamiento Desacoplado (`ArchiveStorageInterface`) y Seguridad de Credenciales** para snapshots crudos de ingesta y reportes archivados:
+El esquema contempla los drivers `local_mount` (disco o montaje separado del código web), `s3_compatible` (S3/MinIO/R2) y `remote_http`.
+
+¿Qué configuración predeterminada y manejo de secretos fijamos en el diseño para `almacenamientos` y `sistemas_fuente`?
+
+? ¿Qué driver predeterminado de ArchiveStorageInterface y política de credenciales adoptamos para la arquitectura y Docker Compose?
+  1. (Recommended) Driver local_mount activo por defecto en un volumen Docker dedicado (/mnt/acervo-archivos, fuera de public/), manteniendo s3_compatible y remote_http listos e inyectando cualquier token/llave secreta mediante referencias a variables .env (nunca secretos en texto plano dentro de MySQL config_json)
+  2. Incluir un servicio MinIO en docker-compose.yml y usar s3_compatible como driver predeterminado desde desarrollo local hasta el VPS (con secretos referenciados vía .env)
+  3. Usar local_mount en disco local sin soporte de drivers remotos s3_compatible ni remote_http en esta versión
+> A1: Explícame el impacto técnico de cada opción antes de elegir
+
+Aquí tienes el impacto técnico de cada opción para **Q10**:
+
+### 1. Opción 1 *(Recommended)*: `local_mount` predeterminado en volumen Docker separado + `s3_compatible` y `remote_http` implementados + secretos vía `.env`
+- **Impacto en Infraestructura (`docker-compose.yml` y VPS):**
+  - Mantiene la topología liviana de **3 contenedores** (`proxy` Caddy, `api` PHP 8.4-FPM, `db` MySQL 8.4 LTS) con un volumen/montaje externo dedicado (`/mnt/acervo-archivos`), fuera de `public/`. Ideal si el VPS tiene RAM ajustada.
+- **Impacto en Código (`Infrastructure/`) y Pruebas:**
+  - `LocalMountArchiveStorage` opera de inmediato sin servicios extra (usando `finfo` + `SHA-256` + escritura segura).
+  - `S3CompatibleArchiveStorage` y `RemoteHttpArchiveStorage` quedan implementados tras `ArchiveStorageInterface` y verificados con pruebas unitarias y de integración HTTP en Nivel 1/2, listos para apuntar a un bucket S3/R2/MinIO o servidor HTTP remoto al cambiar el perfil activo.
+- **Seguridad en MySQL (`config_json`):**
+  - En BD solo se almacenan nombres de referencia a variables de entorno (ej. `"secret_env": "ARCHIVE_REMOTE_TOKEN"`), nunca credenciales en texto plano que puedan filtrarse en un respaldo `mysqldump`.
+
+### 2. Opción 2: Incluir MinIO en `docker-compose.yml` con `s3_compatible` por defecto
+- **Impacto en Infraestructura y Código:**
+  - Añade un **4.º contenedor (`MinIO`)** más un paso de inicialización automática de *bucket* y credenciales en Docker Compose.
+  - **Ventaja:** Permite demostrar protocolo S3 real de extremo a extremo en el propio stack sin proveedor cloud externo.
+  - **Desventajas:** Consume más RAM/CPU en el VPS, añade configuración extra de buckets/permisos al arranque y complejiza URLs prefirmadas detrás de Caddy si se exponen descargas directas.
+
+### 3. Opción 3: Solo `local_mount` (eliminar `s3_compatible` y `remote_http`)
+- **Impacto Técnico:**
+  - Simplifica `Infrastructure/` a un único driver de disco local.
+  - **Desventaja:** Reduce la abstracción base acordada anteriormente en `log_diseño_inicial_1.txt` y `docs/05` para soportar almacenamiento en servidores completamente separados sin cambiar código.
+
+---
+
+Con este análisis, ¿qué alternativa fijamos para `ArchiveStorageInterface` y credenciales?
+
+? Conociendo el impacto técnico, ¿qué driver predeterminado de ArchiveStorageInterface y política de credenciales adoptamos para la arquitectura y Docker Compose?
+  1. (Recommended) Driver local_mount activo por defecto en un volumen Docker dedicado (/mnt/acervo-archivos, fuera de public/), manteniendo s3_compatible y remote_http listos e inyectando cualquier token/llave secreta mediante referencias a variables .env (nunca secretos en texto plano dentro de MySQL config_json)
+  2. Incluir un servicio MinIO en docker-compose.yml y usar s3_compatible como driver predeterminado desde desarrollo local hasta el VPS (con secretos referenciados vía .env)
+  3. Usar local_mount en disco local sin soporte de drivers remotos s3_compatible ni remote_http en esta versión
+> A1: (Recommended) Driver local_mount activo por defecto en un volumen Docker dedicado (/mnt/acervo-archivos, fuera de public/), manteniendo s3_compatible y remote_http listos e inyectando cualquier token/llave secreta mediante referencias a variables .env (nunca secretos en texto plano dentro de MySQL config_json)
+
+Excelente: queda fijado **`local_mount` predeterminado** en volumen Docker separado (`/mnt/acervo-archivos`), con `s3_compatible` y `remote_http` implementados tras `ArchiveStorageInterface` y credenciales referenciadas únicamente vía `.env`.
+
+Antes de cerrar el árbol de diseño, revisemos **qué archivos debemos generar y subir al finalizar esta sesión**:
+En `AGENTS.md` y `docs/07-roadmap-y-guardrails-agenticos.md`, la **Fase 0** es puramente de diseño y guardrails (`README.md`, `AGENTS.md`, `docs/01..07`), mientras que la **Fase 1** crea infraestructura Docker, DDL ejecutable, esquemas JSON/XSD y el simulador `/mock/*` verificados contra MySQL 8.4 real *(nota: en este equipo Windows tienes `PHP 8.6.0` sin `php.ini` ni `Composer`, y todavía no hay `Docker`, `WSL` ni `MySQL` local instalados para validar SQL/contenedores)*.
+
+¿Qué entregables exactos debemos generar y pushear al cerrar esta sesión de `/grill-me`?
+
+? ¿Qué archivos debemos generar y versionar al concluir esta sesión de delimitación?
+  1. (Recommended) Actualizar íntegramente el diseño de Fase 0 (README.md, AGENTS.md y docs/01..07) alineado a UNEG, cedula, 4 fuentes, escala 1..10, privacidad Kardex y Reto de Defensa (sin código todavía), en un commit de diseño + logs/logs_diseño_inicial_3.txt en un segundo commit aparte
+  2. Actualizar README.md, AGENTS.md y docs/01..07 y, además, generar ya los archivos base de Fase 1 (DDL SQL en database/, JSON Schemas en schemas/, XSD y docker-compose.yml en deploy/), dejando la validación real en MySQL 8.4/Docker pendiente para cuando levantemos el entorno
+  3. Dejar docs/01..07 casi intactos y agregar únicamente un documento anexo (docs/08-contexto-uneg-y-reto.md) describiendo las reglas UNEG y el reto de defensa
+> A1: (Recommended) Actualizar íntegramente el diseño de Fase 0 (README.md, AGENTS.md y docs/01..07) alineado a UNEG, cedula, 4 fuentes, escala 1..10, privacidad Kardex y Reto de Defensa (sin código todavía), en un commit de diseño + logs/logs_diseño_inicial_3.txt en un segundo commit aparte
+
+Perfecto: actualizaremos íntegramente el diseño de **Fase 0** (`README.md`, `AGENTS.md`, `docs/01..07`) en un commit de diseño y dejaremos `logs/logs_diseño_inicial_3.txt` en un segundo commit aparte.
+
+Última pregunta antes de cerrar el árbol de decisiones y pasar a redactar y publicar los archivos:
+Verifiqué en el entorno local que el remoto `origin` apunta a `GGabrielDev/bd2-proyecto2-integracion-academica` mientras que tu sesión actual de `gh` está autenticada como `Juan5723`, y que todavía no hay `Docker` ni `MySQL 8.4` instalados localmente en esta PC Windows.
+
+¿Cómo debemos ejecutar el commit/push del diseño hoy y cuál será el entorno previsto para ejecutar Docker/MySQL cuando arranquemos la Fase 1?
+
+? ¿Qué flujo Git aplicamos para publicar los dos commits al finalizar, considerando la cuenta activa Juan5723 y el repositorio de Equipo 3?
+  1. (Recommended) Hacer los dos commits (diseño en main y luego logs/logs_diseño_inicial_3.txt aparte) e intentar push directo a origin/main como colaborador Juan5723 (y si no hay permisos en main, avisar o crear rama/PR); entorno Fase 1+ en Docker Compose (local con Docker Desktop o en el VPS)
+  2. Crear los commits en una rama nueva (ej. docs/uneg-design) y pushear esa rama / abrir PR hacia GGabrielDev/main para revisión del equipo; entorno Fase 1+ en Docker Compose
+  3. Hacer únicamente los dos commits locales sin ejecutar git push todavía hasta coordinar permisos con el propietario del repositorio
+> A1: (Recommended) Hacer los dos commits (diseño en main y luego logs/logs_diseño_inicial_3.txt aparte) e intentar push directo a origin/main como colaborador Juan5723 (y si no hay permisos en main, avisar o crear rama/PR); entorno Fase 1+ en Docker Compose (local con Docker Desktop o en el VPS)
+
+Hemos recorrido todas las ramas del árbol de diseño sin dejar supuestos implícitos. Este es el **resumen del entendimiento compartido** que plasmaremos en el diseño de Fase 0 antes de generar los archivos:
+
+### Resumen de Decisiones Acordadas (Equipo 3 — UNEG)
+1. **Contexto Institucional (UNEG — `reglamentos.pdf`):** Núcleo completo de **Pregrado + CIVA-UNEG** (`Puerto Ordaz`, `Ciudad Bolívar`, `Guasipati`, `El Callao`; `TSU` y `Licenciado/Ingeniero`; tipos de alumno `aspirante`, `regular`, `especial`, `libre`, `oyente`; los **10 estatus oficiales CACE**; unidades curriculares regulares + talleres de Desarrollo Humano `0 UC`), con soporte extensible para **Postgrado** (trimestres, permanencia `≥ 8.00`) y beneficios **BSEUNEG / Preparadurías** en `perfil_json`.
+2. **4 Sistemas Fuente REST y *Source of Truth*:**
+   - `cace_admision`: autoridad sobre identidad base de `estudiantes`.
+   - `bseuneg`: autoridad sobre el subdocumento `perfil_json.beneficio_socioeconomico` (enriquecimiento parcial sin sobrescribir identidad de CACE).
+   - `cace_control`: autoridad sobre `asignaturas` (Unidades Curriculares), `periodos_academicos` (semestre regular, `CIVA`, trimestre/modular postgrado) e `inscripciones` (sección, intento en Régimen Condicional, modalidad, retiro/abandono).
+   - `lms_evaluacion` (`v1` / `v2`): autoridad sobre `calificaciones` y `detalle_evaluacion_json` (competencias, 3 momentos `inicial`/`procesos`/`integrador`, auto/co/hetero-evaluación, tope `25%`, asistencia).
+3. **Clave Natural Transversal:** **`cedula`** como única clave natural única (`UNIQUE`) en `estudiantes` y transversal en las 4 APIs, rutas `/estudiantes/{cedula}/kardex`, JSON Schemas y XML (`@cedula`), eliminando `carnet` del esquema.
+4. **Reglas Oficiales de Calificación UNEG (Res. CU-O-06-424):** Escala entera **`1..10`** aplicando la tabla porcentual del **Art. 27** (`01–14% → 1`, ..., `55–64% → 6` aprobatoria, ..., `95–100% → 10`; abandono sin acumulado `→ 1`), soporte para **`OB`**, **`NP`** y cualitativas **`A`/`NA`** en talleres `0 UC`, cálculo del **Índice Académico** ponderado con 2 decimales **incluyendo reprobadas** (Art. 34), y registro de **advertencias normativas no bloqueantes** (`> 25%` por evaluación o asistencia `< 75%` / `< 80%`).
+5. **Reto de Defensa Obligatorio (Cambio de Nombre de Atributo JSON):**
+   - **Doble barrera contra fallos silenciosos:** `opis/json-schema` Draft 2020-12 + `SchemaDriftDetector` comparando llaves esperadas vs. recibidas.
+   - Si cambia el nombre de un atributo **obligatorio**: aislamiento inmediato por registro en **`cuarentena`** (`payload_raw_json` intacto, JSON Pointer + faltante y atributo candidato detectado, error RFC 9457) **sin abortar los registros válidos del lote** y sin persistir `NULL`/`0` silenciosamente.
+   - Si cambia o se añade un atributo **opcional**: *Tolerant Reader* (`$.ext`) + alerta **`drift_advertencia`**.
+   - **Demo en vivo y recuperación:** `/mock/lms-evaluacion/v1/calificaciones` con toggle en vivo (`?simular_cambio_atributo=1` y control `/mock/config` desde UI) + variante `v2`; recuperación vía **alias explícito auditado** en `sistemas_fuente.config_json` o versión de adaptador declarada (siempre revalidando Draft 2020-12) y **Replay** desde `payload_raw_json`.
+6. **Dependencias entre Fuentes:** Eventos fuera de orden que referencien estudiante o inscripción inexistente van a `cuarentena` (`dependencia_faltante`, apto para *Replay*) y se incluye sincronización ordenada (`cace_admision → bseuneg → cace_control → lms_evaluacion`).
+7. **Pilares Técnicos Conservados:** MySQL 8.4 LTS (`VIRTUAL`, Índice Multivaluado, `FULLTEXT`, `JSON_TABLE`), JSON Schema Draft 2020-12 modular, PHP 8.4 Slim 4 + PDO nativo, React + TypeScript SPA, XML/XSD anti-XXE, CSV seguro, HTML escapado, `ArchiveStorageInterface`, Argon2id + RBAC, RFC 9457, Docker Compose + Caddy TLS y TDD en 4 niveles (`~150` verificaciones).
+8. **Privacidad y Acceso RBAC:** Catálogo y estadísticas agregadas públicas sin login; **autenticación obligatoria** (incluso para rol `consulta`, además de `operador_integracion` y `admin`) para consultar Kardex individuales por `cedula` e historial de calificaciones.
+9. **`ArchiveStorageInterface` y Secretos:** Driver **`local_mount`** predeterminado en volumen Docker dedicado (`/mnt/acervo-archivos`, fuera de `public/`), manteniendo `s3_compatible` y `remote_http` implementados y credenciales referenciadas únicamente por nombre de variable `.env` (nunca secretos en texto plano dentro de MySQL `config_json`).
+10. **Entregables y Git:**
+    - **Commit 1:** Actualización integral de **Fase 0** (`README.md`, `AGENTS.md` y `docs/01..07`) + push a `origin/main` como `Juan5723` *(avisando o creando rama/PR si `origin/main` restringiera escritura directa)*; entorno de ejecución Fase 1+ vía Docker Compose (local o VPS).
+    - **Commit 2 aparte:** Generación y commit/push de `logs/logs_diseño_inicial_3.txt` con el registro completo de esta sesión.
+
+¿Confirmas que hemos alcanzado un entendimiento compartido con estas definiciones para proceder a actualizar los documentos de diseño, hacer el commit/push del diseño y generar `logs/logs_diseño_inicial_3.txt` en su commit separado?
+
+> Si
+
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\README.md
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\AGENTS.md
+Actualizaré ahora el modelo de dominio institucional y el esquema de datos híbrido MySQL 8.4 LTS para alinearlos con los reglamentos de la UNEG (`reglamentos.pdf`), las 4 fuentes REST y la clave única `cedula`.
+
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\01-alcance-y-dominio.md
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\02-modelo-de-datos.md
+Ahora actualizaré [docs/03-documento-json-y-validacion.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/03-documento-json-y-validacion.md) y [docs/04-intercambio-xml-y-seguridad.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/04-intercambio-xml-y-seguridad.md) con los esquemas Draft 2020-12 de las 4 fuentes UNEG, la estrategia de doble barrera para el reto obligatorio de cambio de atributo, la conversión Art. 27 (`1..10` + `OB`/`NP`/`A`/`NA`) y las reglas de intercambio XML/seguridad/privacidad.
+
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\03-documento-json-y-validacion.md
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\04-intercambio-xml-y-seguridad.md
+Actualizaré ahora los documentos de arquitectura/contratos ([docs/05-arquitectura-y-despliegue.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/05-arquitectura-y-despliegue.md)), estrategia TDD ([docs/06-estrategia-tdd-y-pruebas.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/06-estrategia-tdd-y-pruebas.md)) y roadmap ([docs/07-roadmap-y-guardrails-agenticos.md](file:///C:/Users/Juan/Desktop/bd2-proyecto2-integracion-academica/docs/07-roadmap-y-guardrails-agenticos.md)).
+
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\05-arquitectura-y-despliegue.md
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\06-estrategia-tdd-y-pruebas.md
+* Updated/Created: C:\Users\Juan\Desktop\bd2-proyecto2-integracion-academica\docs\07-roadmap-y-guardrails-agenticos.md
+Los 9 documentos de diseño (`README.md`, `AGENTS.md` y `docs/01`–`docs/07`) ya están actualizados con la normativa UNEG y los guardrails acordados. Ahora verificaré su consistencia sintáctica, enlaces y bloques JSON/XML/SQL antes de hacer el commit de diseño y generar `logs/logs_diseño_inicial_3.txt` en un commit aparte.
+
+* Ran command: Validate links, JSON, XML and stale terms
+* Ran command: Run strict validation on all docs
+* Ran command: Check git status and identity
+* Ran command: Commit and push design updates
+* Ran command: Inspect transcript_full.jsonl steps
+* Ran command: Generate logs_diseño_inicial_3.txt from transcript
+* Updated/Created: C:\Users\Juan\.gemini\antigravity-cli\brain\84ad57ca-dc83-456d-ae52-b9e8eeba9bdc\scratch\gen_log.py
+* Ran command: Run transcript log generator script
+
+* Commit 1 (diseño): 0514e5c — docs: alinear diseño inicial al contexto UNEG y reto de cambio de atributo (9 archivos: README.md, AGENTS.md, docs/01..07)
+* Push Commit 1: HTTP 403 (Permission to GGabrielDev/bd2-proyecto2-integracion-academica.git denied to Juan5723); commits locales listos en main para push tras otorgar permisos o cambiar cuenta.

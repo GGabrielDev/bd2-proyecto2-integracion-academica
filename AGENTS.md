@@ -13,6 +13,9 @@ Antes de proponer o escribir código en cualquier fase, consulta en este orden:
 6. [docs/05-arquitectura-y-despliegue.md](docs/05-arquitectura-y-despliegue.md) — Capas PHP Slim 4, simulador multi-endpoint de fuentes externas heterogéneas (JSON/XML), `ArchiveStorageInterface` desacoplado y contratos `/api/v1`.
 7. [docs/06-estrategia-tdd-y-pruebas.md](docs/06-estrategia-tdd-y-pruebas.md) — Ciclo TDD obligatorio y matriz cuantitativa de pruebas por módulo.
 8. [docs/07-roadmap-y-guardrails-agenticos.md](docs/07-roadmap-y-guardrails-agenticos.md) — Fases de ejecución y *Definition of Done* (DoD).
+9. [docs/08-plan-paralelo-y-wayfinder.md](docs/08-plan-paralelo-y-wayfinder.md) — Mapa Wayfinder en GitHub Issues (`#1`–`#14`), olas paralelas y propiedad exclusiva de directorios por ticket.
+10. [docs/09-flujo-ramas-y-despliegue.md](docs/09-flujo-ramas-y-despliegue.md) — Protección de `main`, nomenclatura/creación de ramas, gates antes de PR y reglas explícitas de despliegue.
+11. [GLOSSARY.md](GLOSSARY.md) — Lenguaje ubicuo oficial del dominio UNEG (términos canónicos y vocabulario a evitar).
 
 ---
 
@@ -55,7 +58,24 @@ Antes de proponer o escribir código en cualquier fase, consulta en este orden:
 
 ## 3. Flujo de Trabajo Esperado por Fase
 
-- Trabajar respetando el orden del roadmap en [docs/07-roadmap-y-guardrails-agenticos.md](docs/07-roadmap-y-guardrails-agenticos.md).
+- Trabajar respetando las dependencias del roadmap ([docs/07-roadmap-y-guardrails-agenticos.md](docs/07-roadmap-y-guardrails-agenticos.md)) y la frontera paralela/propiedad de archivos definida en [docs/08-plan-paralelo-y-wayfinder.md](docs/08-plan-paralelo-y-wayfinder.md).
+- Cumplir estrictamente el protocolo de creación, protección, commits y despliegue de ramas en [docs/09-flujo-ramas-y-despliegue.md](docs/09-flujo-ramas-y-despliegue.md).
 - Escribir primero las pruebas unitarias/integración fallidas (*Red*), implementar el mínimo código limpio (*Green*) y refactorizar sin duplicación (*Refactor*).
 - No cerrar una fase ni marcarla como completada sin ejecutar las pruebas aplicables y comprobar que `EXPLAIN` en MySQL 8.4 utiliza los índices diseñados cuando aplique.
 - Si una decisión entra en conflicto con los invariantes de la Sección 2 o con el modelo híbrido de [docs/02-modelo-de-datos.md](docs/02-modelo-de-datos.md), detenerse y consultar antes de alterar el contrato.
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues, mapas Wayfinder y tickets paralelos se gestionan en GitHub (`GGabrielDev/bd2-proyecto2-integracion-academica`) mediante `gh` CLI. Ver [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Cinco roles canónicos de triage (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Ver [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Repositorio *single-context* usando [GLOSSARY.md](GLOSSARY.md) en la raíz y `docs/adr/` bajo demanda. Ver [docs/agents/domain.md](docs/agents/domain.md).

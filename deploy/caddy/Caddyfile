@@ -1,0 +1,70 @@
+(uneg_routes) {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    @api_or_mock {
+        path /api/v1/* /mock/*
+    }
+
+    handle @api_or_mock {
+        @backend_ready {
+            file {
+                root /var/www/html/backend/public
+                try_files index.php
+            }
+        }
+
+        handle @backend_ready {
+            root * /var/www/html/backend/public
+            php_fastcgi api:9000 {
+                try_files /index.php
+            }
+        }
+
+        handle /api/v1/health {
+            root * /var/www/health
+            rewrite * /health.php
+            php_fastcgi api:9000
+        }
+
+        handle {
+            header Content-Type "application/json; charset=utf-8"
+            respond `{"error":true,"status":503,"message":"Backend Slim 4 pendiente de integracion en backend/public/index.php.","details":{}}` 503
+        }
+    }
+
+    handle {
+        @spa_ready {
+            file {
+                root /var/www/frontend
+                try_files index.html
+            }
+        }
+
+        handle @spa_ready {
+            root * /var/www/frontend
+            try_files {path} /index.html
+            file_server
+        }
+
+        handle {
+            header Content-Type "text/html; charset=utf-8"
+            respond `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Hub UNEG</title></head><body><h1>Hub de Integracion Academica UNEG</h1><p>Infraestructura Docker activa (Caddy + PHP 8.4 + MySQL 8.4). Frontend SPA pendiente de compilacion.</p></body></html>` 200
+        }
+    }
+}
+
+{$CADDY_SITE_ADDRESS::80} {
+    import uneg_routes
+}
+
+# Listener HTTP interno dentro de la red Docker para llamadas internas (ej. HttpSourceClient -> /mock/*)
+:8080 {
+    import uneg_routes
+}

@@ -1,0 +1,51 @@
+# Bitácora de Diseño Inicial 5 — Ajuste Pragmático de Arquitectura y Contratos (UNEG Destino)
+
+Fecha: 2026-12-08
+Fase: Fase 0 — Diseño Inicial y Guardrails Agénticos
+
+## 1. Contexto y Observaciones del Equipo
+
+Tras revisar la especificación inicial de Fase 0, el equipo identificó cuatro puntos de ajuste pragmático para alinear la arquitectura del integrador con el comportamiento real esperado de fuentes externas heterogéneas y simplificar el manejo de errores antes de iniciar la implementación en Fase 1:
+
+1. **Frontera del sistema (API Mock externa vs. UNEG como modelo destino):** En la versión previa, la API mock simulaba unidades internas de la UNEG (`cace_admision`, `bseuneg`, `cace_control`, `lms_evaluacion`) con contratos ya cercanos al esquema destino. Se acordó redefinir la API mock como simulador de fuentes/universidades externas heterogéneas en JSON y XML, dejando a la UNEG exclusivamente como el sistema y modelo destino de nuestro lado.
+2. **Contradicción entre validación inicial y capa de adaptación:** Rechazar ciegamente en la entrada todo payload que no cumpliera un esquema rígido contradecía el propósito de la capa de adaptación. Se resolvió invertir el orden para adaptar primero los campos y escalas mapeables hacia el DTO UNEG y validar luego el modelo canónico resultante.
+3. **Política de errores pragmática:** Se acordó evitar arquitecturas complejas de manejo de errores (`RFC 9457 / application/problem+json` y flujos pesados de aprobación manual de `alias` + `replay`), adoptando un manejo uniforme con log claro a consola/bitácora y respuesta JSON/HTTP estándar (`400 Bad Request` / `422 Unprocessable Entity`).
+4. **Estrategia explícita ante cambios silenciosos de atributos:** Se solicitó documentar en arquitectura la conducta frente al renombramiento o alteración silenciosa de llaves JSON (detección de atributos desconocidos o faltantes, registro inmediato en bitácora, preservación en `$.ext` o fallback explícito para opcionales no críticos, y bloqueo sin inserción en BD con error genérico/descriptivo para obligatorios críticos).
+
+---
+
+## 2. Resoluciones Adoptadas
+
+- **Fuentes externas heterogéneas (`ext_*`) y UNEG destino único:**
+  - Se reemplazaron las fuentes simuladas internas por 4 fuentes externas heterogéneas: `ext_admision` (`/mock/ext-admision/v1/applicants`, JSON), `ext_bienestar` (`/mock/ext-bienestar/v1/grants`, JSON), `ext_registro` (`/mock/ext-registro/v1/terms`, `/courses`, `/enrollments`, JSON) y `ext_lms` (`/mock/ext-lms/v1/grades`, `/v2/grades` en JSON con escalas `0–20`/`0–100` y `/v2/actas.xml` en XML).
+  - La UNEG (`reglamentos.pdf`: `cedula` única, escala entera `1..10` Art. 27, `OB`/`NP`/`A`/`NA`, talleres `0 UC`, 10 estatus CACE, BSEUNEG, Índice Académico Art. 34) queda establecida únicamente como el modelo y sistema destino mapeado por la capa de adaptación.
+- **Pipeline Adaptación primero → Validación Canónica UNEG:**
+  - Se invirtió el flujo a `Bitácora cruda (ingesta_eventos.payload_raw_json) → Capa de Adaptación (mapeo de campos conocidos y escalas externas) → Validación Canónica UNEG (Draft 2020-12 en schemas/canonical/ o XSD)`.
+  - `schemas/sources/` pasa a ser únicamente un contrato referencial/diagnóstico opcional sin bloquear adaptaciones válidas.
+- **Política uniforme de errores y bitácora simple en BD:**
+  - Se sustituyó `RFC 9457` y el flujo complejo de `alias`/`replay` por respuestas `Content-Type: application/json` uniformes (`error`, `status`, `message`, `details`) con códigos `400`/`422` y registro inmediato en consola/bitácora.
+  - En MySQL 8.4, `ingesta_lotes` e `ingesta_eventos` se mantienen como bitácora de trazabilidad (`integrado`, `advertencia_adaptacion`, `error_adaptacion`, `dependencia_faltante`, `omitido_precedencia` con `motivo_error`).
+  - En lotes multi-registro se aplica aislamiento por registro: los ítems con fallo de adaptación o `dependencia_faltante` se registran sin tocar las tablas académicas mientras los registros válidos del lote se integran; las peticiones individuales o fallos totales del lote responden `400`/`422`.
+- **Manejo de cambio silencioso de atributos:**
+  - Atributos **opcionales** desconocidos, renombrados o ausentes: se registran de inmediato en consola/bitácora (`advertencia_adaptacion`) y se conservan en `$.ext` o mediante fallback explícito documentado (nunca en silencio).
+  - Atributos **obligatorios críticos** faltantes/renombrados o estructuras severamente rotas: prohibido insertar valores por defecto (`0`, `''`) en BD; la operación se aborta sin escritura en tablas académicas, se registra el fallo en bitácora/`ingesta_eventos` y se devuelve HTTP `400`/`422` descriptivo.
+
+---
+
+## 3. Documentos Actualizados
+
+- `AGENTS.md` — Invariantes actualizados para alinear adapt-first, fuentes `ext_*`, UNEG como destino, errores HTTP/JSON estándar y regla ante llaves renombradas.
+- `README.md` — Visión general, diagrama Mermaid, tabla de decisiones y matriz A–H actualizados.
+- `docs/01-alcance-y-dominio.md` — Normativa destino UNEG, definición de las 4 fuentes externas `ext_*` (JSON/XML) e historias de usuario.
+- `docs/02-modelo-de-datos.md` — Precedencia *Source of Truth* para `ext_*`, `escala_origen` (`0-20`, `0-100`, `1-10`, etc.), bitácora simplificada en `ingesta_lotes`/`ingesta_eventos` y Consulta 6.
+- `docs/03-documento-json-y-validacion.md` — Pipeline Adaptación primero → Validación Canónica Draft 2020-12, ejemplos JSON externos vs. canónicos UNEG, casos inválidos y límite.
+- `docs/04-intercambio-xml-y-seguridad.md` — Ejemplo de XML externo heterogéneo (`ext_lms`) vs. XML institucional UNEG (`XSD 1.0`), anti-XXE y política uniforme de errores JSON/HTTP estándar.
+- `docs/05-arquitectura-y-despliegue.md` — Capas, endpoints `/mock/ext-*` (JSON/XML), sección explícita sobre cambio silencioso de atributos y contrato `/api/v1` simplificado.
+- `docs/06-estrategia-tdd-y-pruebas.md` — Justificación TDD, matriz cuantitativa de 4 niveles y taxonomía de fixtures alineadas.
+- `docs/07-roadmap-y-guardrails-agenticos.md` — Fases 1–5, DoD y guardrails operativos actualizados.
+
+---
+
+## 4. Próximo Paso en Git
+
+Se registra la actualización documental en un primer commit independiente (excluyendo esta bitácora) y la presente bitácora en un segundo commit separado sobre `main`, sincronizando con `origin/main` antes de publicar ambos commits.

@@ -99,3 +99,6 @@ Todo desarrollo futuro (humano o agéntico) debe leer primero [AGENTS.md](AGENTS
 5. [docs/05-arquitectura-y-despliegue.md](docs/05-arquitectura-y-despliegue.md) — Monorepo, capas Slim 4 + PDO + React/TS, simulador multi-endpoint de fuentes externas (`/mock/ext-*` JSON/XML con toggle de cambio de atributo), `ArchiveStorageInterface`, contratos `/api/v1` y despliegue Docker Compose + Caddy en VPS.
 6. [docs/06-estrategia-tdd-y-pruebas.md](docs/06-estrategia-tdd-y-pruebas.md) — Justificación TDD, los 4 niveles de prueba, matriz cuantitativa por módulo y fixtures externos/UNEG.
 7. [docs/07-roadmap-y-guardrails-agenticos.md](docs/07-roadmap-y-guardrails-agenticos.md) — Roadmap en 6 fases, criterios *Definition of Done* (DoD) por fase y guardrails agénticos.
+8. [docs/08-plan-paralelo-y-wayfinder.md](docs/08-plan-paralelo-y-wayfinder.md) — División del proyecto en olas paralelas y mapa Wayfinder en GitHub Issues (`#1`–`#14`) con fronteras de archivos sin colisiones.
+9. [docs/09-flujo-ramas-y-despliegue.md](docs/09-flujo-ramas-y-despliegue.md) — Reglas agénticas de protección de `main`, nomenclatura/creación de ramas, PR gates y despliegue escalonado.
+10. [GLOSSARY.md](GLOSSARY.md) y `docs/agents/` — Vocabulario ubicuo UNEG y configuración de skills (`issue-tracker.md`, `triage-labels.md`, `domain.md`).

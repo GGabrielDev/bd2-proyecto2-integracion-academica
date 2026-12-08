@@ -1,6 +1,6 @@
-# 02 — Modelo de Datos Híbrido, Normativa UNEG y Consultas (MySQL 8.4 LTS)
+# 02 — Modelo de Datos Híbrido Destino UNEG, Normativa y Consultas (MySQL 8.4 LTS)
 
-Este documento desarrolla los **Requisitos Técnicos Comunes D y E** adaptados a los reglamentos de la **UNEG** (`reglamentos.pdf`): justifica qué se referencia y qué se embebe en JSON, define la reconciliación multi-fuente (**UPSERT por `cedula` + *Source of Truth* + `dependencia_faltante` + `calificacion_historial`**), presenta el diagrama ERD, el script DDL para **MySQL 8.4 LTS** y el catálogo de 6 consultas verificables con `EXPLAIN`.
+Este documento desarrolla los **Requisitos Técnicos Comunes D y E** definiendo a la **UNEG** (`reglamentos.pdf`) como el **modelo y sistema destino** en **MySQL 8.4 LTS**: justifica qué se referencia y qué se embebe en JSON, define la reconciliación multi-fuente (**UPSERT por `cedula` + *Source of Truth* + `dependencia_faltante` + `calificacion_historial`**) tras la capa de adaptación de las 4 fuentes externas (`ext_admision`, `ext_bienestar`, `ext_registro`, `ext_lms`), presenta el diagrama ERD, el script DDL y el catálogo de 6 consultas verificables con `EXPLAIN`.
 
 ---
 
@@ -8,14 +8,14 @@ Este documento desarrolla los **Requisitos Técnicos Comunes D y E** adaptados a
 
 | Dato / Entidad | Estrategia | Justificación Técnica |
 | :--- | :--- | :--- |
-| **`sistemas_fuente` y `periodos_academicos`** | **Referenciada (`1:N`)** | Catálogos maestros que gobiernan precedencias, versiones activas, reglas de alias auditadas (`config_json`) y lapsos UNEG (`semestre_regular`, `civa_intensivo`, `trimestre_postgrado`, `modular_postgrado`). |
-| **`estudiantes` (identidad y estatus CACE)** | **Columnas relacionales estables** | **`cedula`** es la única clave natural transversal (`UNIQUE`), acompañada de `nombres`, `apellidos`, `email_institucional`, `sede`, `proyecto_carrera`, `nivel_estudio`, `tipo_alumno`, `cohorte` y los **10 estatus CACE** que participan en `UNIQUE`, `FULLTEXT`, índices compuestos y llaves foráneas. |
-| **`estudiantes.perfil_json`** | **Embebida (`JSON`)** | Concentra atributos de evolución frecuente y enriquecimientos parciales: **`beneficio_socioeconomico`** (alimentado por `bseuneg`: becas, ayudantías, preparadurías, horas semanales, actividad social), `contacto_emergencia`, `datos_ingreso` y bloque `ext` para *drift* aditivo/renombres opcionales. |
-| **`asignaturas` (Unidades Curriculares) e `inscripciones`** | **Referenciada (`N:M` con entidad asociativa)** | Distingue unidades regulares, proyectos y **talleres de Desarrollo Humano (`0 UC`, Art. 31)**; la clave única `(estudiante_id, asignatura_id, periodo_id)` con `seccion`, `intento_numero` (Régimen Condicional) y `modalidad_cursado` garantiza idempotencia al re-sincronizar `cace_control`. |
+| **`sistemas_fuente` y `periodos_academicos`** | **Referenciada (`1:N`)** | Catálogos maestros que gobiernan precedencias de las fuentes externas (`ext_admision`, `ext_bienestar`, `ext_registro`, `ext_lms`), versiones activas, referencias `.env` (`config_json`) y lapsos UNEG (`semestre_regular`, `civa_intensivo`, `trimestre_postgrado`, `modular_postgrado`). |
+| **`estudiantes` (identidad y estatus CACE)** | **Columnas relacionales estables** | **`cedula`** es la única clave natural transversal (`UNIQUE`) en el modelo destino UNEG, acompañada de `nombres`, `apellidos`, `email_institucional`, `sede`, `proyecto_carrera`, `nivel_estudio`, `tipo_alumno`, `cohorte` y los **10 estatus CACE** que participan en `UNIQUE`, `FULLTEXT`, índices compuestos y llaves foráneas. |
+| **`estudiantes.perfil_json`** | **Embebida (`JSON`)** | Concentra atributos de evolución frecuente y enriquecimientos parciales: **`beneficio_socioeconomico`** (alimentado por `ext_bienestar` hacia categorías BSEUNEG), `contacto_emergencia`, `datos_ingreso` y bloque `ext` para llaves opcionales desconocidas/aditivas. |
+| **`asignaturas` (Unidades Curriculares) e `inscripciones`** | **Referenciada (`N:M` con entidad asociativa)** | Distingue unidades regulares, proyectos y **talleres de Desarrollo Humano (`0 UC`, Art. 31)**; la clave única `(estudiante_id, asignatura_id, periodo_id)` con `seccion`, `intento_numero` (Régimen Condicional) y `modalidad_cursado` garantiza idempotencia al re-sincronizar `ext_registro`. |
 | **`calificaciones` (resultado oficial UNEG)** | **Columnas relacionales estables** | `nota_definitiva` entera **`1..10`** (Art. 27–28, `NULL` cuando aplica `OB`/`NP`/`A`/`NA`), `nota_porcentual` (`0.00–100.00`), `tipo_resultado`, `estado_aprobacion` y `porcentaje_asistencia` permiten calcular rápido el **Índice Académico Art. 34** (ponderado con reprobadas), `ORDER BY` y actas sin parsear JSON. |
-| **`calificaciones.detalle_evaluacion_json`** | **Embebida (`JSON`)** | Cada unidad curricular aplica planes de evaluación propios (Art. 12–13): desglose por momento (`inicial`, `procesos`, `integrador`), instrumento (`auto_evaluacion`, `co_evaluacion`, `hetero_evaluacion`), `ponderacion`, `competencias[]`, `alertas_reglamentarias[]` (`>25%` / asistencia `<75%`) y `ext`. Embeber evita rigidez DDL ante variaciones de rúbrica entre `v1`, `v2` y facultades. |
+| **`calificaciones.detalle_evaluacion_json`** | **Embebida (`JSON`)** | Cada unidad curricular aplica planes de evaluación propios (Art. 12–13): desglose por momento (`inicial`, `procesos`, `integrador`), instrumento (`auto_evaluacion`, `co_evaluacion`, `hetero_evaluacion`), `ponderacion`, `competencias[]`, `alertas_reglamentarias[]` (`>25%` / asistencia `<75%`) y `ext`. Embeber evita rigidez DDL ante variaciones de rúbrica entre fuentes externas. |
 | **`calificacion_historial`** | **Referenciada (`1:N` inmutable)** | Toda rectificación de nota o transición de `OB` hacia nota definitiva `1..10` inserta una fila inmutable dentro de la misma transacción PDO con nota/resultado anterior, nueva, motivo y `evento_id`. |
-| **`ingesta_lotes` e `ingesta_eventos`** | **Híbrida (relacional + `payload_raw_json`)** | Registra el estado del pipeline (`integrado`, `drift_advertencia`, `cuarentena`, `omitido_precedencia`, `reprocesado`), `motivo_cuarentena` (`schema_drift_attribute_rename`, `dependencia_faltante`, etc.), conserva intacto el `payload_raw_json` para *replay* y almacena `errores_json` con JSON Pointer. |
+| **`ingesta_lotes` e `ingesta_eventos`** | **Híbrida (bitácora + `payload_raw_json`)** | Bitácora simple de trazabilidad de ingesta (`integrado`, `advertencia_adaptacion`, `error_adaptacion`, `dependencia_faltante`, `omitido_precedencia`), `motivo_error`, `payload_raw_json` y `errores_json` con detalle descriptivo del fallo de adaptación sin contaminar tablas académicas. |
 | **`almacenamientos` y `reportes_archivados`** | **Referenciada (`1:N`)** | Desacopla snapshots y reportes usando `almacenamiento_id` + `storage_key` + `checksum_sha256` (sin rutas absolutas del SO ni secretos en texto plano en `config_json`). |
 
 ---
@@ -25,15 +25,15 @@ Este documento desarrolla los **Requisitos Técnicos Comunes D y E** adaptados a
 1. **UPSERT Idempotente por Clave Natural:**
    - Estudiantes por **`cedula`** (única transversal); Unidades Curriculares por `codigo`; Lapsos por `codigo`; Inscripciones por `(estudiante_id, asignatura_id, periodo_id)`; Calificaciones por `inscripcion_id`.
    - Re-ejecutar una sincronización nunca duplica filas.
-2. **Precedencia por Dominio (*Source of Truth*) entre las 4 Fuentes:**
-   - **`cace_admision`**: autoridad exclusiva sobre columnas relacionales de `estudiantes` y base de `perfil_json`. Si `cace_control` o `lms_evaluacion` envían datos personales distintos para una `cedula` ya gobernada por `cace_admision`, **se protegen las columnas maestras** y el conflicto se audita en `auditoria_eventos`.
-   - **`bseuneg`**: autoridad exclusiva sobre `perfil_json.beneficio_socioeconomico`. Actualiza únicamente esa clave dentro del JSON del estudiante sin poder modificar nombre, sede, carrera ni estatus CACE.
-   - **`cace_control`**: autoridad sobre `asignaturas`, `periodos_academicos` e `inscripciones`.
-   - **`lms_evaluacion`**: autoridad sobre `calificaciones` y `detalle_evaluacion_json`.
+2. **Precedencia por Dominio (*Source of Truth*) entre las 4 Fuentes Externas:**
+   - **`ext_admision`**: autoridad exclusiva sobre columnas relacionales de `estudiantes` y base de `perfil_json`. Si `ext_registro` o `ext_lms` envían datos personales distintos para una `cedula` ya gobernada por `ext_admision`, **se protegen las columnas maestras** y el conflicto se audita en `auditoria_eventos`.
+   - **`ext_bienestar`**: autoridad exclusiva sobre `perfil_json.beneficio_socioeconomico`. Actualiza únicamente esa clave dentro del JSON del estudiante sin poder modificar nombre, sede, carrera ni estatus CACE.
+   - **`ext_registro`**: autoridad sobre `asignaturas`, `periodos_academicos` e `inscripciones`.
+   - **`ext_lms`**: autoridad sobre `calificaciones` y `detalle_evaluacion_json`.
 3. **Dependencias Fuera de Orden (`dependencia_faltante`):**
-   - Si `bseuneg`, `cace_control` o `lms_evaluacion` envían eventos para una `cedula` o inscripción inexistente en MySQL, **no se inventan registros provisionales**: el evento queda aislado en `ingesta_eventos` (`estado = 'cuarentena'`, `motivo_cuarentena = 'dependencia_faltante'`), apto para *replay* tras sincronizar CACE.
+   - Si `ext_bienestar`, `ext_registro` o `ext_lms` envían eventos para una `cedula` o inscripción inexistente en MySQL, **no se inventan registros provisionales**: el evento queda registrado en `ingesta_eventos` (`estado = 'dependencia_faltante'`, `motivo_error = 'dependencia_faltante'`) sin abortar los registros válidos del lote.
 4. **Historial Inmutable de Calificaciones (`calificacion_historial`):**
-   - Si `lms_evaluacion` (o una importación `acta_xml`) rectifica `nota_definitiva`, `tipo_resultado` (ej. `OB` → `numerica`) o el hash de `detalle_evaluacion_json`, antes de actualizar `calificaciones` dentro de la misma transacción PDO se inserta la instantánea previa en `calificacion_historial`.
+   - Si `ext_lms` (o una importación `acta_xml`) rectifica `nota_definitiva`, `tipo_resultado` (ej. `OB` → `numerica`) o el hash de `detalle_evaluacion_json`, antes de actualizar `calificaciones` dentro de la misma transacción PDO se inserta la instantánea previa en `calificacion_historial`.
 
 ---
 
@@ -155,7 +155,7 @@ erDiagram
         varchar clave_natural
         varchar version_contrato
         enum estado
-        varchar motivo_cuarentena
+        varchar motivo_error
         json payload_raw_json
         json errores_json
     }
@@ -220,7 +220,7 @@ CREATE TABLE almacenamientos (
     CONSTRAINT chk_almacenamientos_config_obj CHECK (JSON_TYPE(config_json) = 'OBJECT')
 ) ENGINE=InnoDB;
 
--- 3. Registro de sistemas fuente UNEG, precedencia y configuración de alias auditados
+-- 3. Registro de sistemas fuente externos, precedencia y referencias .env
 CREATE TABLE sistemas_fuente (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo VARCHAR(50) NOT NULL,
@@ -343,7 +343,7 @@ CREATE TABLE calificaciones (
     nota_definitiva TINYINT UNSIGNED NULL,
     nota_porcentual DECIMAL(5,2) NULL,
     tipo_resultado ENUM('numerica', 'OB', 'NP', 'A', 'NA') NOT NULL DEFAULT 'numerica',
-    escala_origen ENUM('1-10', '0-100', 'cualitativa_taller', 'observacion') NOT NULL DEFAULT '0-100',
+    escala_origen ENUM('0-20', '0-100', '1-10', 'cualitativa_taller', 'observacion') NOT NULL DEFAULT '0-100',
     estado_aprobacion ENUM('aprobado', 'reprobado', 'observacion_ob', 'no_presento', 'en_curso') NOT NULL,
     porcentaje_asistencia DECIMAL(5,2) NULL,
     version_actual INT UNSIGNED NOT NULL DEFAULT 1,
@@ -387,11 +387,11 @@ CREATE TABLE ingesta_lotes (
     uuid_lote CHAR(36) NOT NULL,
     sistema_fuente_id BIGINT UNSIGNED NOT NULL,
     version_contrato VARCHAR(20) NOT NULL,
-    estado_lote ENUM('completado', 'completado_con_advertencias', 'parcial_con_cuarentena', 'fallido') NOT NULL,
+    estado_lote ENUM('completado', 'completado_con_advertencias', 'parcial_con_errores', 'fallido') NOT NULL,
     total_recibidos INT UNSIGNED NOT NULL DEFAULT 0,
     total_integrados INT UNSIGNED NOT NULL DEFAULT 0,
-    total_drift INT UNSIGNED NOT NULL DEFAULT 0,
-    total_cuarentena INT UNSIGNED NOT NULL DEFAULT 0,
+    total_advertencias INT UNSIGNED NOT NULL DEFAULT 0,
+    total_errores INT UNSIGNED NOT NULL DEFAULT 0,
     almacenamiento_id BIGINT UNSIGNED NULL,
     snapshot_storage_key VARCHAR(512) NULL,
     snapshot_sha256 CHAR(64) NULL,
@@ -404,15 +404,15 @@ CREATE TABLE ingesta_lotes (
     INDEX idx_lote_fuente_fecha (sistema_fuente_id, iniciado_en)
 ) ENGINE=InnoDB;
 
--- 10. Eventos individuales de staging (payload crudo inmutable + cuarentena / replay)
+-- 10. Eventos individuales de ingesta (bitácora de trazabilidad, advertencias y errores de adaptación)
 CREATE TABLE ingesta_eventos (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     lote_id BIGINT UNSIGNED NOT NULL,
     entidad_tipo ENUM('estudiante', 'beneficio_socioeconomico', 'asignatura', 'periodo', 'inscripcion', 'calificacion', 'acta_xml') NOT NULL,
     clave_natural VARCHAR(120) NOT NULL,
     version_contrato VARCHAR(20) NOT NULL,
-    estado ENUM('integrado', 'drift_advertencia', 'cuarentena', 'omitido_precedencia', 'reprocesado') NOT NULL,
-    motivo_cuarentena VARCHAR(60) NULL,
+    estado ENUM('integrado', 'advertencia_adaptacion', 'error_adaptacion', 'dependencia_faltante', 'omitido_precedencia') NOT NULL,
+    motivo_error VARCHAR(60) NULL,
     checksum_payload_sha256 CHAR(64) NOT NULL,
     payload_raw_json JSON NOT NULL,
     errores_json JSON NULL,
@@ -421,7 +421,7 @@ CREATE TABLE ingesta_eventos (
     CONSTRAINT fk_evento_lote FOREIGN KEY (lote_id) REFERENCES ingesta_lotes(id) ON DELETE CASCADE,
     CONSTRAINT chk_evento_raw_obj CHECK (JSON_TYPE(payload_raw_json) = 'OBJECT'),
     INDEX idx_evento_estado (estado, entidad_tipo, creado_en),
-    INDEX idx_evento_motivo (motivo_cuarentena),
+    INDEX idx_evento_motivo (motivo_error),
     INDEX idx_evento_clave (entidad_tipo, clave_natural)
 ) ENGINE=InnoDB;
 
@@ -448,7 +448,7 @@ CREATE TABLE calificacion_historial (
 CREATE TABLE reportes_archivados (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     uuid_reporte CHAR(36) NOT NULL,
-    tipo_reporte ENUM('kardex', 'rendimiento_asignatura', 'auditoria_drift', 'acta_xml') NOT NULL,
+    tipo_reporte ENUM('kardex', 'rendimiento_asignatura', 'auditoria_ingesta', 'acta_xml') NOT NULL,
     formato ENUM('json', 'xml', 'csv', 'html') NOT NULL,
     almacenamiento_id BIGINT UNSIGNED NOT NULL,
     storage_key VARCHAR(512) NOT NULL,
@@ -465,7 +465,7 @@ CREATE TABLE reportes_archivados (
     CONSTRAINT fk_reporte_usuario FOREIGN KEY (generado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- 13. Auditoría de seguridad, precedencia, alias aprobados y alertas normativas
+-- 13. Auditoría de seguridad, precedencia y alertas normativas
 CREATE TABLE auditoria_eventos (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     usuario_id BIGINT UNSIGNED NULL,
@@ -587,20 +587,20 @@ GROUP BY a.codigo, a.nombre, jt.momento, jt.tipo_evaluacion
 ORDER BY a.codigo ASC, promedio_porcentual_componente DESC;
 ```
 
-### Consulta 6 — Reporte operativo de ingesta, detección de cambio de atributo (*drift*) y cuarentena *(Autenticado `operador_integracion`+)*
+### Consulta 6 — Reporte operativo de ingesta, advertencias de adaptación y errores *(Autenticado `operador_integracion`+)*
 ```sql
 SELECT
     sf.codigo AS sistema_fuente,
     ie.version_contrato,
     ie.estado,
-    ie.motivo_cuarentena,
+    ie.motivo_error,
     COUNT(*) AS total_eventos,
     MAX(ie.creado_en) AS ultimo_evento
 FROM ingesta_eventos ie
 INNER JOIN ingesta_lotes il ON il.id = ie.lote_id
 INNER JOIN sistemas_fuente sf ON sf.id = il.sistema_fuente_id
 WHERE il.iniciado_en >= :desde_fecha
-GROUP BY sf.codigo, ie.version_contrato, ie.estado, ie.motivo_cuarentena
+GROUP BY sf.codigo, ie.version_contrato, ie.estado, ie.motivo_error
 ORDER BY sf.codigo ASC, total_eventos DESC;
 ```
 

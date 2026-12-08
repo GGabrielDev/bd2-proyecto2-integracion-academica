@@ -1,6 +1,6 @@
-# 04 — Intercambio JSON ↔ XML (XSD) y Guardrails de Seguridad
+# 04 — Intercambio JSON ↔ XML (XSD), Política de Errores y Seguridad
 
-Este documento desarrolla los **Requisitos Técnicos Comunes B (XML), F (Transformación/Intercambio) y G (Seguridad y Manejo de Errores)** bajo el dominio **UNEG** y las reglas de privacidad acordadas.
+Este documento desarrolla los **Requisitos Técnicos Comunes B (XML), F (Transformación/Intercambio) y G (Seguridad y Manejo de Errores)** considerando a la **UNEG** como sistema destino (capaz de recibir XML externo heterogéneo y emitir/importar el **Acta Académica XML UNEG**) bajo una política uniforme y pragmática de errores.
 
 ---
 
@@ -27,14 +27,39 @@ Además de los reportes académicos nativos en **JSON**, el sistema implementa c
 | `$.registros[].detalle.competencias[]` | `.../calificacion/competencias/competencia` | Repetible (`1..20`) |
 | `$.registros[].detalle.evaluaciones[]` | `.../calificacion/evaluaciones/evaluacion` | Atributos `@momento`, `@instrumento`, `@tipo`, `@ponderacion`, título y `notaPorcentaje` |
 
-### 1.2 Ejemplo de XML Institucional Válido (`Acta Académica UNEG`)
+### 1.2 Ejemplo de XML Externo Heterogéneo vs. XML Institucional UNEG
+
+#### Entrada XML Externa Simulada (`GET /mock/ext-lms/v2/actas.xml`)
+La fuente externa `ext_lms` emite etiquetas y escalas propias (`0–20`) que `ExtLmsXmlAdapter` adapta al modelo canónico UNEG tras pasar el filtro anti-XXE:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<externalAcademicReport term="2026-I" scale="0-20">
+  <course code="INF-4214" name="Bases de Datos II" />
+  <records>
+    <studentRecord dni="V-28456789" modality="in_person" attendance="92.5">
+      <score kind="numeric">15.70</score>
+      <skills>
+        <skill>modelado-json</skill>
+        <skill>sql-avanzado</skill>
+      </skills>
+      <items>
+        <item stage="initial" method="self" type="workshop" weight="0.15" pct="80.00">Diagnóstico Relacional</item>
+        <item stage="process" method="teacher" type="midterm" weight="0.25" pct="75.00">Parcial SQL/JSON</item>
+      </items>
+    </studentRecord>
+  </records>
+</externalAcademicReport>
+```
+
+#### XML Institucional Destino (`Acta Académica UNEG`, validado con `schemas/xml/acta-academica.xsd`)
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <actaAcademica xmlns="https://uneg-academico.local/ns/acta/1.0"
                lapso="2026-I"
                sede="Puerto Ordaz"
-               fuenteOrigen="lms_evaluacion-v2"
+               fuenteOrigen="ext_lms-v2"
                schemaVersion="1.0">
   <unidadCurricular codigo="INF-4214" tipo="regular">
     <nombre>Bases de Datos II</nombre>
@@ -71,19 +96,19 @@ Además de los reportes académicos nativos en **JSON**, el sistema implementa c
 ### 1.3 Validación XSD 1.0 y Casos Inválidos XML
 - `schemas/xml/acta-academica.xsd` valida estructura, rango entero `1..10` en `<notaDefinitiva>`, porcentaje `0.00–100.00` en `<notaPorcentual>`, enumeraciones UNEG (`tipoResultado`, `estadoAprobacion`, `momento`, `instrumento`) y cardinalidad de `<competencia>` y `<evaluacion>`.
 - **Flujo de importación (`POST /api/v1/import/acta-xml`):**
-  1. Inspección anti-XXE sobre el XML crudo.
-  2. Parseo con `DOMDocument` endurecido.
-  3. Validación contra `schemas/xml/acta-academica.xsd` (`schemaValidate`).
-  4. Conversión propia en PHP al DTO canónico (`UnegGradeConverter` + `SchemaDriftDetector`).
-  5. Revalidación contra **JSON Schema Draft 2020-12** y paso por el pipeline de staging/reconciliación PDO (cuarentena si falta estudiante/inscripción, y `calificacion_historial` si rectifica una nota o cierra una `OB`).
+  1. Inspección anti-XXE sobre el XML crudo (`<!DOCTYPE`, `<!ENTITY`, tamaño `≤ 2 MiB`).
+  2. Parseo con `DOMDocument` endurecido (`LIBXML_NONET | LIBXML_COMPACT`).
+  3. Detección de formato: si es XML institucional UNEG (`actaAcademica`), valida contra `schemas/xml/acta-academica.xsd` (`schemaValidate`); si es XML externo heterogéneo (`externalAcademicReport`), pasa primero por `ExtLmsXmlAdapter`.
+  4. Conversión propia en PHP al DTO canónico (`UnegGradeConverter`, Art. 27 UNEG).
+  5. Validación del DTO resultante contra **JSON Schema Draft 2020-12** (`schemas/canonical/`) antes de la persistencia PDO (registro en `ingesta_eventos` si falta estudiante/inscripción, y `calificacion_historial` si rectifica una nota o cierra una `OB`).
 - **Casos XML inválidos previstos:**
   - `<notaDefinitiva>14</notaDefinitiva>`, `<notaDefinitiva>0</notaDefinitiva>` o `<notaDefinitiva>abc</notaDefinitiva>` (rechazados por XSD `1..10`).
   - Falta atributo obligatorio `@cedula` en `<calificacion>` (rechazado por XSD).
   - Presencia de `<!DOCTYPE ...>` o `<!ENTITY ...>` (bloqueado antes del parser XML).
 
 ### 1.4 Exportaciones Complementarias y Archivado
-- **Reporte JSON Consolidado (`application/json`):** Kardex por `cedula` con Índice Art. 34, estadísticas agregadas con `JSON_TABLE` y auditoría de *drift*/cuarentena.
-- **CSV (`text/csv; charset=UTF-8`):** Exportación tabular de actas o eventos en cuarentena, neutralizando inyección de fórmulas (`=`, `+`, `-`, `@`, tabulador y retorno de carro prefijados con `'`).
+- **Reporte JSON Consolidado (`application/json`):** Kardex por `cedula` con Índice Art. 34, estadísticas agregadas con `JSON_TABLE` y reporte operativo de ingesta/adaptación.
+- **CSV (`text/csv; charset=UTF-8`):** Exportación tabular de actas o bitácora de eventos de ingesta, neutralizando inyección de fórmulas (`=`, `+`, `-`, `@`, tabulador y retorno de carro prefijados con `'`).
 - **Kardex HTML imprimible (`text/html; charset=UTF-8`):** Generado en PHP con escapado estricto y archivable en `ArchiveStorageInterface`.
 
 ---
@@ -98,12 +123,12 @@ Además de los reportes académicos nativos en **JSON**, el sistema implementa c
   - `PDO::MYSQL_ATTR_MULTI_STATEMENTS => false` (bloquea sentencias SQL apiladas)
 - Prohibido concatenar entrada del usuario en SQL; ordenamiento dinámico y filtros opcionales se resuelven únicamente mediante listas blancas explícitas en PHP.
 
-### 2.2 Validación Estricta Previa a Persistencia
+### 2.2 Validación Canónica Previa a Persistencia
 Ninguna operación de escritura en tablas académicas ejecuta PDO sin superar:
 1. Límite de tamaño de payload HTTP (`Content-Length`).
-2. Deserialización segura (`json_decode(..., flags: JSON_THROW_ON_ERROR)`).
-3. Adaptación versionada / alias auditado + validación **Draft 2020-12** + `SchemaDriftDetector` (o **XSD + Draft 2020-12**).
-4. En ingesta multi-registro, un evento inválido o con `dependencia_faltante` pasa a `ingesta_eventos` (`cuarentena`) sin ejecutar `INSERT`/`UPDATE` sobre tablas académicas.
+2. Deserialización segura (`json_decode(..., flags: JSON_THROW_ON_ERROR)` o `DOMDocument` endurecido).
+3. Capa de adaptación hacia el DTO UNEG + validación **Draft 2020-12** (`schemas/canonical/`) o **XSD**.
+4. En ingesta multi-registro, un evento inválido o con `dependencia_faltante` se registra en `ingesta_eventos` sin ejecutar `INSERT`/`UPDATE` sobre tablas académicas.
 
 ### 2.3 Protección XML Externa (Anti-XXE, SSRF y Billion Laughs)
 1. **Límite de tamaño:** rechazar XML mayores a `2 MiB` con `413 Content Too Large`.
@@ -128,24 +153,21 @@ Ninguna operación de escritura en tablas académicas ejecuta PDO sin superar:
 - Sesiones/tokens emitidos en cookie `HttpOnly; Secure; SameSite=Lax` + middleware RBAC Slim (`consulta`, `operador_integracion`, `admin`) + límite de intentos fallidos en `/api/v1/auth/login`.
 - **Privacidad por defecto:** únicamente el catálogo de unidades curriculares/lapsos y las estadísticas agregadas (`JSON_TABLE`, resumen por competencias) son públicas sin login; consultar un Kardex individual por `cedula`, historial de notas, beneficios nominales o exportar actas nominales exige sesión autenticada (`consulta`+).
 
-### 2.7 Manejo Estructurado de Errores (RFC 9457)
-Todos los errores de `/api/v1` responden `Content-Type: application/problem+json`:
+### 2.7 Política Pragmática y Uniforme de Errores (Log + HTTP/JSON Estándar)
+Para evitar arquitecturas complejas de manejo de errores, todo fallo de adaptación, validación, autenticación o infraestructura sigue una **política uniforme**:
+1. **Registro inmediato en consola/bitácora:** Se escribe una entrada clara y estructurada en `stderr`/archivo de log (y en `ingesta_eventos` si proviene de sincronización/ingesta), indicando fuente, clave natural (si existe) y motivo exacto del fallo.
+2. **Respuesta HTTP/JSON estándar (`Content-Type: application/json`):** Código de estado adecuado (`400 Bad Request` para sintaxis/XXE/JSON malformado, `422 Unprocessable Entity` para fallos de adaptación o campos obligatorios faltantes, `401`/`403` para auth/RBAC, `404` para recurso inexistente, `500` para fallos internos sin exponer trazas ni SQL crudo):
 
 ```json
 {
-  "type": "https://uneg-academico.local/errors/attribute-rename-detected",
-  "title": "Cambio de atributo JSON detectado en ingesta",
+  "error": true,
   "status": 422,
-  "detail": "El evento de lms_evaluacion-v1 fue aislado en cuarentena para evitar fallo silencioso.",
-  "instance": "/api/v1/ingesta/sincronizar",
-  "errors": [
-    {
-      "pointer": "/",
-      "missing_required": ["nota_porcentual"],
-      "unexpected_keys": ["calificacion_porcentaje"],
-      "message": "Falta el atributo obligatorio 'nota_porcentual'; se detectó 'calificacion_porcentaje' como posible renombre."
-    }
-  ]
+  "message": "Error al adaptar el payload de ext_lms-v1: falta el atributo obligatorio mapeable para la calificación ('score_pct').",
+  "details": {
+    "source": "ext_lms-v1",
+    "missing_fields": ["score_pct"],
+    "unexpected_keys": ["renamed_grade_pct"]
+  }
 }
 ```
 

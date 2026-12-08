@@ -1,51 +1,81 @@
-# Bitácora de Diseño Inicial 5 — Ajuste Pragmático de Arquitectura y Contratos (UNEG Destino)
+> /grill-me
 
-Fecha: 2026-12-08
-Fase: Fase 0 — Diseño Inicial y Guardrails Agénticos
+  Inspección inicial del repositorio: se verificó que el proyecto se encuentra en Fase 0 — Diseño Inicial (docs/, logs/, .gitignore, AGENTS.md, README.md, sin código implementado aún).
 
-## 1. Contexto y Observaciones del Equipo
+? El repositorio está actualmente en Fase 0 (solo documentación y guardrails, sin código aún). ¿Sobre qué objetivo quieres que trabajemos y alineemos decisiones?
+> Actualiza la documentación y el diseño en el repositorio para incorporar las siguientes correcciones pragmáticas acordadas con el equipo:
+  1. API Mock y Capa de Adaptación:
+     - Especificar que la API mock simula payloads de fuentes/universidades externas heterogéneas (formatos JSON/XML con estructuras y nombres de atributos no idénticos a los de la UNEG).
+     - Definir la UNEG únicamente como el modelo/sistema destino de nuestro lado, asignando a la capa de adaptación la responsabilidad de mapear y transformar esas entradas externas.
+  2. Aclarar Validación vs. Adaptación:
+     - Eliminar la contradicción de rechazar ciegamente todo lo que no cumpla esquema inicial.
+     - Definir que el sistema primero intenta adaptar campos conocidos/mapeables; si la estructura está severamente rota o faltan campos obligatorios no recuperables, responde con un error genérico y explícito sin fallar silenciosamente.
+  3. Política de Errores Pragmática:
+     - Evitar arquitecturas complejas de manejo de errores.
+     - Implementar un manejo de fallos uniforme: log claro a consola/bitácora y respuesta JSON/HTTP estándar con código de estado adecuado (ej. 400 Bad Request o 422 Unprocessable Entity) y un mensaje descriptivo que indique qué falló en la adaptación.
+  4. Cambio Silencioso de Atributos:
+     - Explicar brevemente en la sección de arquitectura la estrategia ante renombramiento o alteración silenciosa de llaves JSON (detección de atributos desconocidos o faltantes -> fallback a valores por defecto o registro inmediato en bitácora + respuesta de error genérica sin inserción errónea en BD).
+  Bitácora, Separación en Dos Commits y Push:
+  - Genera automáticamente un archivo de bitácora en logs/logs_diseño_inicial_5.txt registrando este ajuste de diseño pragmático y las resoluciones tomadas ante las observaciones del equipo.
+  - Haz un PRIMER commit con los cambios de diseño y documentación (README.md, docs/, etc.) EXCLUYENDO logs/logs_diseño_inicial_5.txt.
+  - Haz un SEGUNDO commit distinto e independiente únicamente con logs/logs_diseño_inicial_5.txt.
+  - Sincroniza con origin/main (rebase si hace falta) y haz git push origin main para subir ambos commits en orden.
 
-Tras revisar la especificación inicial de Fase 0, el equipo identificó cuatro puntos de ajuste pragmático para alinear la arquitectura del integrador con el comportamiento real esperado de fuentes externas heterogéneas y simplificar el manejo de errores antes de iniciar la implementación en Fase 1:
+--- Entrevista de Alineación (/grill-me) sobre Dependencias de Diseño ---
 
-1. **Frontera del sistema (API Mock externa vs. UNEG como modelo destino):** En la versión previa, la API mock simulaba unidades internas de la UNEG (`cace_admision`, `bseuneg`, `cace_control`, `lms_evaluacion`) con contratos ya cercanos al esquema destino. Se acordó redefinir la API mock como simulador de fuentes/universidades externas heterogéneas en JSON y XML, dejando a la UNEG exclusivamente como el sistema y modelo destino de nuestro lado.
-2. **Contradicción entre validación inicial y capa de adaptación:** Rechazar ciegamente en la entrada todo payload que no cumpliera un esquema rígido contradecía el propósito de la capa de adaptación. Se resolvió invertir el orden para adaptar primero los campos y escalas mapeables hacia el DTO UNEG y validar luego el modelo canónico resultante.
-3. **Política de errores pragmática:** Se acordó evitar arquitecturas complejas de manejo de errores (`RFC 9457 / application/problem+json` y flujos pesados de aprobación manual de `alias` + `replay`), adoptando un manejo uniforme con log claro a consola/bitácora y respuesta JSON/HTTP estándar (`400 Bad Request` / `422 Unprocessable Entity`).
-4. **Estrategia explícita ante cambios silenciosos de atributos:** Se solicitó documentar en arquitectura la conducta frente al renombramiento o alteración silenciosa de llaves JSON (detección de atributos desconocidos o faltantes, registro inmediato en bitácora, preservación en `$.ext` o fallback explícito para opcionales no críticos, y bloqueo sin inserción en BD con error genérico/descriptivo para obligatorios críticos).
+? Respecto al Punto 1 (API Mock como fuentes/universidades externas heterogéneas y UNEG únicamente como sistema destino): ¿cómo debemos redefinir las fuentes simuladas en README, AGENTS y docs/01..07?
+> (Recommended) Reemplazar las 4 fuentes mock internas por 4 fuentes/universidades externas heterogéneas (JSON y XML con nombres, estructuras y escalas distintas como 0-20 o 0-100), manteniendo la UNEG solo como modelo/sistema destino mapeado por la capa de adaptación
 
----
+? Respecto a los Puntos 2 y 4 (Validación vs. Adaptación y cambio silencioso de atributos, que hoy chocan con las reglas estrictas de AGENTS.md y docs/03): ¿qué comportamiento exacto debe quedar especificado?
+> (Recommended) Adaptar primero -> validar el modelo UNEG resultante: los campos opcionales desconocidos/faltantes se registran en bitácora (y ext o fallback explícito documentado para opcionales no críticos); si faltan obligatorios críticos o la estructura está rota, se aborta sin insertar en BD con log + error HTTP 400/422 (actualizando AGENTS.md para alinear esta regla)
 
-## 2. Resoluciones Adoptadas
+? Respecto al Punto 3 (Política de Errores Pragmática — evitar arquitecturas complejas y usar respuesta JSON/HTTP estándar con log a consola/bitácora): ¿hasta dónde simplificamos el formato de error HTTP y el flujo de cuarentena/replay?
+> (Recommended) Reemplazar RFC 9457 y el flujo complejo de alias/replay por una respuesta JSON estándar uniforme ({error, code/status, message, details}) + log claro a consola/bitácora, conservando en BD una bitácora simple de ingesta (ingesta_lotes/ingesta_eventos) para trazabilidad de errores sin insertar datos corruptos
 
-- **Fuentes externas heterogéneas (`ext_*`) y UNEG destino único:**
-  - Se reemplazaron las fuentes simuladas internas por 4 fuentes externas heterogéneas: `ext_admision` (`/mock/ext-admision/v1/applicants`, JSON), `ext_bienestar` (`/mock/ext-bienestar/v1/grants`, JSON), `ext_registro` (`/mock/ext-registro/v1/terms`, `/courses`, `/enrollments`, JSON) y `ext_lms` (`/mock/ext-lms/v1/grades`, `/v2/grades` en JSON con escalas `0–20`/`0–100` y `/v2/actas.xml` en XML).
-  - La UNEG (`reglamentos.pdf`: `cedula` única, escala entera `1..10` Art. 27, `OB`/`NP`/`A`/`NA`, talleres `0 UC`, 10 estatus CACE, BSEUNEG, Índice Académico Art. 34) queda establecida únicamente como el modelo y sistema destino mapeado por la capa de adaptación.
-- **Pipeline Adaptación primero → Validación Canónica UNEG:**
-  - Se invirtió el flujo a `Bitácora cruda (ingesta_eventos.payload_raw_json) → Capa de Adaptación (mapeo de campos conocidos y escalas externas) → Validación Canónica UNEG (Draft 2020-12 en schemas/canonical/ o XSD)`.
-  - `schemas/sources/` pasa a ser únicamente un contrato referencial/diagnóstico opcional sin bloquear adaptaciones válidas.
-- **Política uniforme de errores y bitácora simple en BD:**
-  - Se sustituyó `RFC 9457` y el flujo complejo de `alias`/`replay` por respuestas `Content-Type: application/json` uniformes (`error`, `status`, `message`, `details`) con códigos `400`/`422` y registro inmediato en consola/bitácora.
-  - En MySQL 8.4, `ingesta_lotes` e `ingesta_eventos` se mantienen como bitácora de trazabilidad (`integrado`, `advertencia_adaptacion`, `error_adaptacion`, `dependencia_faltante`, `omitido_precedencia` con `motivo_error`).
-  - En lotes multi-registro se aplica aislamiento por registro: los ítems con fallo de adaptación o `dependencia_faltante` se registran sin tocar las tablas académicas mientras los registros válidos del lote se integran; las peticiones individuales o fallos totales del lote responden `400`/`422`.
-- **Manejo de cambio silencioso de atributos:**
-  - Atributos **opcionales** desconocidos, renombrados o ausentes: se registran de inmediato en consola/bitácora (`advertencia_adaptacion`) y se conservan en `$.ext` o mediante fallback explícito documentado (nunca en silencio).
-  - Atributos **obligatorios críticos** faltantes/renombrados o estructuras severamente rotas: prohibido insertar valores por defecto (`0`, `''`) en BD; la operación se aborta sin escritura en tablas académicas, se registra el fallo en bitácora/`ingesta_eventos` y se devuelve HTTP `400`/`422` descriptivo.
+? Cuando se sincroniza un lote multi-registro desde una fuente externa y uno de los registros viene severamente roto o le falta un campo obligatorio crítico, ¿cómo debe comportarse el integrador?
+> Explicame el impacto tecnico entre las 2 opciones
 
----
+  Explicación técnica compartida:
+  1. Aislamiento por registro en lotes (Recomendada):
+     - Transacciones PDO: cada registro se adapta, valida y persiste en su propia transacción (o SAVEPOINT), sin contaminar ni revertir los registros válidos del mismo lote.
+     - Trazabilidad y respuesta HTTP: el registro fallido se registra en consola/bitácora e ingesta_eventos (error_adaptacion / dependencia_faltante) sin tocar tablas académicas; una petición de 1 registro (o lote donde todos fallan) responde HTTP 400/422 estándar, mientras que un lote mixto (?incluir_rotos=1) integra los válidos y reporta el fallo del ítem dañado.
+     - Complejidad: baja (try/catch por ítem), sin requerir flujos manuales de alias/replay.
+  2. Fail-fast del lote completo:
+     - Transacciones PDO: todo el lote corre en una sola transacción global y al primer error hace rollBack() completo con HTTP 400/422 estándar.
+     - Desventaja: un solo registro dañado bloquea la integración de todos los demás registros válidos del mismo lote.
 
-## 3. Documentos Actualizados
+? ¿Qué comportamiento aplicamos cuando falla un registro dentro de un lote multi-registro?
+> (Recommended) Aislamiento por registro en lotes (los válidos se integran, el dañado se registra en bitácora/ingesta_eventos sin tocar tablas académicas; peticiones de 1 registro o fallo total devuelven HTTP 400/422 estándar)
 
-- `AGENTS.md` — Invariantes actualizados para alinear adapt-first, fuentes `ext_*`, UNEG como destino, errores HTTP/JSON estándar y regla ante llaves renombradas.
-- `README.md` — Visión general, diagrama Mermaid, tabla de decisiones y matriz A–H actualizados.
-- `docs/01-alcance-y-dominio.md` — Normativa destino UNEG, definición de las 4 fuentes externas `ext_*` (JSON/XML) e historias de usuario.
-- `docs/02-modelo-de-datos.md` — Precedencia *Source of Truth* para `ext_*`, `escala_origen` (`0-20`, `0-100`, `1-10`, etc.), bitácora simplificada en `ingesta_lotes`/`ingesta_eventos` y Consulta 6.
-- `docs/03-documento-json-y-validacion.md` — Pipeline Adaptación primero → Validación Canónica Draft 2020-12, ejemplos JSON externos vs. canónicos UNEG, casos inválidos y límite.
-- `docs/04-intercambio-xml-y-seguridad.md` — Ejemplo de XML externo heterogéneo (`ext_lms`) vs. XML institucional UNEG (`XSD 1.0`), anti-XXE y política uniforme de errores JSON/HTTP estándar.
-- `docs/05-arquitectura-y-despliegue.md` — Capas, endpoints `/mock/ext-*` (JSON/XML), sección explícita sobre cambio silencioso de atributos y contrato `/api/v1` simplificado.
-- `docs/06-estrategia-tdd-y-pruebas.md` — Justificación TDD, matriz cuantitativa de 4 niveles y taxonomía de fixtures alineadas.
-- `docs/07-roadmap-y-guardrails-agenticos.md` — Fases 1–5, DoD y guardrails operativos actualizados.
+? Para que la API Mock refleje fuentes/universidades externas heterogéneas en JSON y XML (sin usar nombres ni estructuras internas UNEG), ¿qué convención de nombres y formatos prefieres en la documentación?
+> (Recommended) 4 fuentes externas heterogéneas con códigos genéricos claros (ext_admision, ext_bienestar, ext_registro en JSON y ext_lms en JSON v1/v2 + XML v2) con nombres de atributos, escalas (0-20 / 0-100) y etiquetas distintas a UNEG, dejando UNEG solo como modelo destino
 
----
+? Última decisión de diseño antes de actualizar toda la documentación: ¿cómo estructuramos la validación JSON Schema (Draft 2020-12) entre los payloads externos y el modelo destino UNEG?
+> (Recommended) Validar con JSON Schema Draft 2020-12 principalmente el modelo UNEG canónico resultante tras la adaptación (schemas/canonical/) y usar schemas/sources/ solo como contrato referencial/diagnóstico opcional sin bloquear adaptaciones válidas, manteniendo XSD para XML
 
-## 4. Próximo Paso en Git
+--- Resumen Consolidado de Decisiones Tomadas ---
 
-Se registra la actualización documental en un primer commit independiente (excluyendo esta bitácora) y la presente bitácora en un segundo commit separado sobre `main`, sincronizando con `origin/main` antes de publicar ambos commits.
+1. Frontera del sistema:
+   - API Mock simula 4 fuentes externas heterogéneas: ext_admision (/mock/ext-admision/v1/applicants, JSON), ext_bienestar (/mock/ext-bienestar/v1/grants, JSON), ext_registro (/mock/ext-registro/v1/terms, /courses, /enrollments, JSON) y ext_lms (/mock/ext-lms/v1/grades, /v2/grades en JSON con escalas 0-20/0-100 y /v2/actas.xml en XML).
+   - La UNEG es exclusivamente el sistema y modelo destino (cedula única, escala entera 1..10 Art. 27, OB/NP/A/NA, talleres 0 UC, 10 estatus CACE, beneficios BSEUNEG e Índice Académico Art. 34).
+2. Pipeline Adaptación primero -> Validación Canónica UNEG:
+   - Staging/Bitácora cruda -> Capa de Adaptación (mapeo de nombres y escalas externas hacia DTO UNEG) -> Validación Canónica UNEG (Draft 2020-12 en schemas/canonical/ o XSD en schemas/xml/acta-academica.xsd).
+   - schemas/sources/ queda únicamente como referencia/diagnóstico opcional sin rechazos ciegos en entrada.
+3. Política de errores pragmática:
+   - Se reemplazó RFC 9457 y el flujo manual de alias/replay por respuestas uniformes Content-Type: application/json ({error, status, message, details}) con HTTP 400/422 y log inmediato en consola/bitácora.
+   - Se conserva ingesta_lotes / ingesta_eventos en MySQL 8.4 como bitácora simple de trazabilidad (integrado, advertencia_adaptacion, error_adaptacion, dependencia_faltante, omitido_precedencia).
+   - En lotes multi-registro se aplica aislamiento por registro; las peticiones individuales o fallos totales del lote responden HTTP 400/422 estándar.
+4. Cambio silencioso de atributos:
+   - Opcionales desconocidos, renombrados o ausentes: log inmediato en consola/bitácora (advertencia_adaptacion) + preservación en $.ext o fallback explícito documentado (nunca en silencio).
+   - Obligatorios críticos faltantes/renombrados o estructura severamente rota: prohibido insertar valores por defecto (0, '') en MySQL; se aborta antes de escribir en tablas académicas, se registra en consola/ingesta_eventos y se responde HTTP 400/422 estándar.
+
+--- Ejecución, Verificación y Git ---
+
+- Archivos de diseño y guardrails actualizados:
+  AGENTS.md, README.md, docs/01-alcance-y-dominio.md, docs/02-modelo-de-datos.md, docs/03-documento-json-y-validacion.md, docs/04-intercambio-xml-y-seguridad.md, docs/05-arquitectura-y-despliegue.md, docs/06-estrategia-tdd-y-pruebas.md, docs/07-roadmap-y-guardrails-agenticos.md.
+- Verificación de consistencia: búsqueda con Select-String sobre AGENTS.md, README.md y docs/*.md confirmó 0 referencias residuales a RFC 9457, problem+json, SchemaDriftDetector, motivo_cuarentena, /mock/cace-, /mock/bseuneg, /mock/lms-evaluacion, /replay ni /alias.
+- Bitácora generada para commit: logs/logs_diseño_inicial_5.txt.
+- Commit 1 (97cbb28): "docs: ajustar diseño a fuentes externas, adaptación previa y errores estándar" (9 archivos modificados, excluyendo logs/logs_diseño_inicial_5.txt).
+- Commit 2 (1999e14): "docs: agregar bitácora de ajuste de diseño pragmático" (1 archivo creado: logs/logs_diseño_inicial_5.txt).
+- Sincronización y publicación: git fetch origin, git rebase origin/main y git push origin main (364e318..1999e14).
+- Registro local adicional creado sin commit/push: logs/log_diseño_inicial_5.txt.

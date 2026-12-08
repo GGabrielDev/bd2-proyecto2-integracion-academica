@@ -1,0 +1,13 @@
+{
+  "source_version": "ext_admision-v1",
+  "student_dni": "",
+  "first_name": "Carlos",
+  "last_name": "Pérez",
+  "institutional_email": "c.perez@uneg.edu.ve",
+  "campus_code": "POZ",
+  "program_name": "Ingeniería en Informática",
+  "study_level": "undergraduate_eng",
+  "student_type": "regular",
+  "cohort_year": 2025,
+  "academic_status": "enrolled_active"
+}

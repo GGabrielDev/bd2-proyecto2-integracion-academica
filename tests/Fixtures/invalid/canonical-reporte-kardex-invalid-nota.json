@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "generado_en": "2026-12-08T12:00:00Z",
+  "estudiante": {
+    "cedula": "V-28456789",
+    "nombre_completo": "María Gabriela Rondón Salazar",
+    "sede": "Puerto Ordaz",
+    "proyecto_carrera": "Ingeniería en Informática",
+    "nivel_estudio": "pregrado_profesional",
+    "tipo_alumno": "regular",
+    "cohorte": 2024,
+    "estado_academico": "activo",
+    "beneficio_socioeconomico_tipo": null
+  },
+  "resumen": {
+    "unidades_cursadas": 1,
+    "unidades_aprobadas": 1,
+    "creditos_cursados": 4,
+    "creditos_aprobados": 4,
+    "indice_academico_art34": 9.0,
+    "mencion_proyectada": null
+  },
+  "historial_academico": [
+    {
+      "lapso": "2026-I",
+      "tipo_lapso": "semestre_regular",
+      "asignatura_codigo": "INF-4214",
+      "asignatura_nombre": "Bases de Datos II",
+      "tipo_unidad": "regular",
+      "creditos": 4,
+      "seccion": "01",
+      "intento_numero": 1,
+      "nota_definitiva": 11,
+      "nota_porcentual": 99.0,
+      "tipo_resultado": "numerica",
+      "estado_aprobacion": "aprobado",
+      "porcentaje_asistencia": 92.5,
+      "version_calificacion": 1,
+      "competencias": ["sql-avanzado"]
+    }
+  ]
+}

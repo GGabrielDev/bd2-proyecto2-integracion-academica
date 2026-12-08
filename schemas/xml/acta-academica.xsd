@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="https://uneg-academico.local/ns/acta/1.0"
+           xmlns="https://uneg-academico.local/ns/acta/1.0"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+
+  <!-- Tipos simples reutilizables del dominio UNEG -->
+  <xs:simpleType name="CedulaType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[VEJG]-?[0-9]{5,12}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="SedeUnegType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Puerto Ordaz" />
+      <xs:enumeration value="Ciudad Bolívar" />
+      <xs:enumeration value="Guasipati" />
+      <xs:enumeration value="El Callao" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipoUnidadType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="regular" />
+      <xs:enumeration value="taller_desarrollo_humano" />
+      <xs:enumeration value="proyecto_investigacion" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CreditosType">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="0" />
+      <xs:maxInclusive value="20" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipoResultadoType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="numerica" />
+      <xs:enumeration value="OB" />
+      <xs:enumeration value="NP" />
+      <xs:enumeration value="A" />
+      <xs:enumeration value="NA" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NotaDefinitivaType">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1" />
+      <xs:maxInclusive value="10" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PorcentajeType">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0.00" />
+      <xs:maxInclusive value="100.00" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PonderacionType">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0.00" />
+      <xs:maxInclusive value="1.00" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="EstadoAprobacionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="aprobado" />
+      <xs:enumeration value="reprobado" />
+      <xs:enumeration value="observacion_ob" />
+      <xs:enumeration value="no_presento" />
+      <xs:enumeration value="en_curso" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ModalidadType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="presencial" />
+      <xs:enumeration value="tutorial" />
+      <xs:enumeration value="distancia" />
+      <xs:enumeration value="extraordinaria" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CompetenciaSlugType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z0-9-]{2,40}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="MomentoType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="inicial" />
+      <xs:enumeration value="procesos" />
+      <xs:enumeration value="integrador" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="InstrumentoType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="auto_evaluacion" />
+      <xs:enumeration value="co_evaluacion" />
+      <xs:enumeration value="hetero_evaluacion" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipoEvaluacionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="parcial" />
+      <xs:enumeration value="laboratorio" />
+      <xs:enumeration value="proyecto" />
+      <xs:enumeration value="taller" />
+      <xs:enumeration value="actividad_integradora" />
+      <xs:enumeration value="extraordinaria" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NonEmptyString120">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="120" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NonEmptyString200">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="200" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Elemento raíz del Acta Académica Institucional UNEG -->
+  <xs:element name="actaAcademica">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="unidadCurricular" type="UnidadCurricularType" />
+        <xs:element name="calificaciones" type="CalificacionesListType" />
+      </xs:sequence>
+      <xs:attribute name="lapso" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:minLength value="4" />
+            <xs:maxLength value="20" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="sede" type="SedeUnegType" use="required" />
+      <xs:attribute name="fuenteOrigen" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:pattern value="([a-z_]+-v[0-9]+|acta_xml)" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="schemaVersion" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:enumeration value="1.0" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="UnidadCurricularType">
+    <xs:sequence>
+      <xs:element name="nombre">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:minLength value="2" />
+            <xs:maxLength value="150" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+      <xs:element name="creditos" type="CreditosType" />
+      <xs:element name="departamento">
+        <xs:simpleType>
+          <xs:restriction base="xs:string">
+            <xs:minLength value="2" />
+            <xs:maxLength value="120" />
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="codigo" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:minLength value="2" />
+          <xs:maxLength value="25" />
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="tipo" type="TipoUnidadType" use="required" />
+  </xs:complexType>
+
+  <xs:complexType name="CalificacionesListType">
+    <xs:sequence>
+      <xs:element name="calificacion" type="CalificacionType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="CalificacionType">
+    <xs:sequence>
+      <xs:element name="tipoResultado" type="TipoResultadoType" />
+      <xs:element name="notaDefinitiva" type="NotaDefinitivaType" minOccurs="0" />
+      <xs:element name="notaPorcentual" type="PorcentajeType" minOccurs="0" />
+      <xs:element name="porcentajeAsistencia" type="PorcentajeType" minOccurs="0" />
+      <xs:element name="estadoAprobacion" type="EstadoAprobacionType" />
+      <xs:element name="modalidad" type="ModalidadType" />
+      <xs:element name="competencias" type="CompetenciasListType" />
+      <xs:element name="evaluaciones" type="EvaluacionesListType" />
+      <xs:element name="alertasReglamentarias" type="AlertasListType" minOccurs="0" />
+    </xs:sequence>
+    <xs:attribute name="cedula" type="CedulaType" use="required" />
+  </xs:complexType>
+
+  <xs:complexType name="CompetenciasListType">
+    <xs:sequence>
+      <xs:element name="competencia" type="CompetenciaSlugType" minOccurs="1" maxOccurs="20" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="EvaluacionesListType">
+    <xs:sequence>
+      <xs:element name="evaluacion" type="EvaluacionItemType" minOccurs="1" maxOccurs="50" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="EvaluacionItemType">
+    <xs:sequence>
+      <xs:element name="titulo" type="NonEmptyString120" />
+      <xs:element name="notaPorcentaje" type="PorcentajeType" />
+    </xs:sequence>
+    <xs:attribute name="momento" type="MomentoType" use="required" />
+    <xs:attribute name="instrumento" type="InstrumentoType" use="required" />
+    <xs:attribute name="tipo" type="TipoEvaluacionType" use="required" />
+    <xs:attribute name="ponderacion" type="PonderacionType" use="optional" />
+  </xs:complexType>
+
+  <xs:complexType name="AlertasListType">
+    <xs:sequence>
+      <xs:element name="alerta" type="NonEmptyString200" minOccurs="0" maxOccurs="20" />
+    </xs:sequence>
+  </xs:complexType>
+
+</xs:schema>

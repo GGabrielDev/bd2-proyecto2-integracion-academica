@@ -1,0 +1,18 @@
+{
+  "source_version": "ext_lms-v2",
+  "learner": { "dni": "V-28456789" },
+  "course": { "code": "INF-4214", "term": "2026-I" },
+  "summary": {
+    "grade_scale": "0-20",
+    "final_score": "pendiente",
+    "result_kind": "numeric",
+    "attendance": 90.0,
+    "modality": "in_person"
+  },
+  "skills": ["sql-avanzado"],
+  "rubric": {
+    "items": [
+      { "stage": "inicial", "method": "auto_evaluacion", "type": "taller", "title": "Diagnóstico", "score_pct": 80, "weight": 0.25 }
+    ]
+  }
+}

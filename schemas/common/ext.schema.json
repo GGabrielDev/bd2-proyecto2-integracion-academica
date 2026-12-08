@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/common/ext.schema.json",
+  "title": "Bloque Controlado de Extensiones Externas",
+  "description": "Contenedor para atributos opcionales desconocidos o aditivos preservados tras la adaptación canónica sin silenciamiento.",
+  "type": "object",
+  "maxProperties": 50,
+  "additionalProperties": true
+}

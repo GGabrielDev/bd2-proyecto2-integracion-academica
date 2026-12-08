@@ -1,0 +1,48 @@
+{
+  "estado_inicial": {
+    "source_version": "ext_lms-v1",
+    "student_dni": "V-28456789",
+    "course_code": "INF-4214",
+    "term_code": "2026-I",
+    "scale": "observation",
+    "score_pct": 48.0,
+    "result_kind": "OB",
+    "attendance_pct": 85.0,
+    "eval_mode": "in_person",
+    "skills": ["modelado-json", "sql-avanzado"],
+    "assessments": [
+      { "phase": "process", "technique": "teacher", "kind": "midterm", "label": "Evaluación Acumulada", "pct": 48.0, "weight": 0.25 }
+    ]
+  },
+  "rectificacion": {
+    "source_version": "ext_lms-v1",
+    "student_dni": "V-28456789",
+    "course_code": "INF-4214",
+    "term_code": "2026-I",
+    "scale": "0-100",
+    "score_pct": 78.5,
+    "result_kind": "numeric",
+    "attendance_pct": 88.0,
+    "eval_mode": "in_person",
+    "skills": ["modelado-json", "sql-avanzado"],
+    "assessments": [
+      { "phase": "process", "technique": "teacher", "kind": "midterm", "label": "Evaluación Acumulada", "pct": 48.0, "weight": 0.25 },
+      { "phase": "integrative", "technique": "teacher", "kind": "extraordinary", "label": "Cierre de Observación OB", "pct": 78.5, "weight": 0.25 }
+    ]
+  },
+  "canonical_post_rectificacion": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "0-100",
+    "tipo_resultado": "numerica",
+    "nota_original": 78.5,
+    "modalidad_evaluacion": "presencial",
+    "competencias": ["modelado-json", "sql-avanzado"],
+    "evaluaciones": [
+      { "momento": "procesos", "instrumento": "hetero_evaluacion", "tipo": "parcial", "titulo": "Evaluación Acumulada", "nota_porcentaje": 48.0, "ponderacion": 0.25 },
+      { "momento": "integrador", "instrumento": "hetero_evaluacion", "tipo": "extraordinaria", "titulo": "Cierre de Observación OB", "nota_porcentaje": 78.5, "ponderacion": 0.25 }
+    ],
+    "observaciones": "Rectificación de calificación transitoria OB hacia definitiva 8 puntos (Art. 21 y Art. 27).",
+    "ext": {}
+  }
+}

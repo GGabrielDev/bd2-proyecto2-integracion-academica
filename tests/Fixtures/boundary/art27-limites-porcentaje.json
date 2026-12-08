@@ -1,0 +1,36 @@
+{
+  "casos": [
+    {
+      "id": "LIM-01-ZERO",
+      "escala": "0-100",
+      "valor_entrada": 0.0,
+      "porcentaje_esperado": 0.0,
+      "nota_uneg_esperada": 1,
+      "estado_aprobacion_esperado": "reprobado"
+    },
+    {
+      "id": "LIM-01-5499",
+      "escala": "0-20",
+      "valor_entrada": 10.998,
+      "porcentaje_esperado": 54.99,
+      "nota_uneg_esperada": 5,
+      "estado_aprobacion_esperado": "reprobado"
+    },
+    {
+      "id": "LIM-01-5500",
+      "escala": "0-20",
+      "valor_entrada": 11.0,
+      "porcentaje_esperado": 55.0,
+      "nota_uneg_esperada": 6,
+      "estado_aprobacion_esperado": "aprobado"
+    },
+    {
+      "id": "LIM-01-100",
+      "escala": "0-100",
+      "valor_entrada": 100.0,
+      "porcentaje_esperado": 100.0,
+      "nota_uneg_esperada": 10,
+      "estado_aprobacion_esperado": "aprobado"
+    }
+  ]
+}

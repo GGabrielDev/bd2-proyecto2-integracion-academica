@@ -1,0 +1,16 @@
+{
+  "source_version": "ext_lms-v1",
+  "student_dni": "V-28456789",
+  "course_code": "INF-4214",
+  "term_code": "2026-I",
+  "scale": "0-100",
+  "score_pct": 78.5,
+  "result_kind": "numeric",
+  "eval_mode": "in_person",
+  "proctoring_score": 99,
+  "skills": ["modelado-json", "sql-avanzado"],
+  "assessments": [
+    { "phase": "initial", "technique": "self", "kind": "workshop", "label": "Diagnóstico Relacional", "pct": 80, "weight": 0.15 },
+    { "phase": "process", "technique": "teacher", "kind": "midterm", "label": "Parcial SQL/JSON", "pct": 77, "weight": 0.25 }
+  ]
+}

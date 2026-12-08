@@ -1,0 +1,50 @@
+{
+  "source_version": "ext_lms-v1",
+  "items": [
+    {
+      "source_version": "ext_lms-v1",
+      "student_dni": "V-28456789",
+      "course_code": "INF-4214",
+      "term_code": "2026-I",
+      "scale": "0-100",
+      "score_pct": 78.5,
+      "result_kind": "numeric",
+      "attendance_pct": 92.5,
+      "eval_mode": "in_person",
+      "skills": ["modelado-json", "sql-avanzado"],
+      "assessments": [
+        { "phase": "process", "technique": "teacher", "kind": "midterm", "label": "Parcial SQL/JSON", "pct": 78.5, "weight": 0.25 }
+      ]
+    },
+    {
+      "source_version": "ext_lms-v1",
+      "student_dni": "V-28456789",
+      "course_code": "INF-4315",
+      "term_code": "2026-I",
+      "scale": "0-100",
+      "renamed_grade_pct": 84.0,
+      "result_kind": "numeric",
+      "attendance_pct": 88.0,
+      "eval_mode": "in_person",
+      "skills": ["arquitectura-software"],
+      "assessments": [
+        { "phase": "process", "technique": "teacher", "kind": "midterm", "label": "Parcial Arquitectura", "pct": 84.0, "weight": 0.25 }
+      ]
+    },
+    {
+      "source_version": "ext_lms-v1",
+      "student_dni": "V-99000111",
+      "course_code": "INF-4214",
+      "term_code": "2026-I",
+      "scale": "0-100",
+      "score_pct": 66.0,
+      "result_kind": "numeric",
+      "attendance_pct": 85.0,
+      "eval_mode": "in_person",
+      "skills": ["sql-avanzado"],
+      "assessments": [
+        { "phase": "integrative", "technique": "teacher", "kind": "capstone", "label": "Proyecto Final", "pct": 66.0, "weight": 0.25 }
+      ]
+    }
+  ]
+}

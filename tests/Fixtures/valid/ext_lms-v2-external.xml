@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<externalAcademicReport term="2026-I" scale="0-20">
+  <course code="INF-4214" name="Bases de Datos II" />
+  <records>
+    <studentRecord dni="V-28456789" modality="in_person" attendance="92.5">
+      <score kind="numeric">15.70</score>
+      <skills>
+        <skill>modelado-json</skill>
+        <skill>sql-avanzado</skill>
+      </skills>
+      <items>
+        <item stage="initial" method="self" type="workshop" weight="0.15" pct="80.00">Diagnóstico Relacional</item>
+        <item stage="process" method="teacher" type="midterm" weight="0.25" pct="75.00">Parcial SQL/JSON</item>
+      </items>
+    </studentRecord>
+  </records>
+</externalAcademicReport>

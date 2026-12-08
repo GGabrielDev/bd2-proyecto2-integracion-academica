@@ -1,0 +1,55 @@
+{
+  "ob_canonical": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "observacion",
+    "tipo_resultado": "OB",
+    "nota_original": "OB",
+    "modalidad_evaluacion": "presencial",
+    "competencias": ["analisis-numerico"],
+    "evaluaciones": [
+      { "momento": "procesos", "instrumento": "hetero_evaluacion", "tipo": "parcial", "titulo": "Evaluación Acumulada", "nota_porcentaje": 45.0, "ponderacion": 0.25 }
+    ],
+    "observaciones": "Nota de Observación Art. 21 con acumulado >= 4 pendiente de cierre.",
+    "ext": {}
+  },
+  "np_canonical": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "1-10",
+    "tipo_resultado": "NP",
+    "nota_original": "NP",
+    "modalidad_evaluacion": "distancia",
+    "competencias": ["metodologia-investigacion"],
+    "evaluaciones": [
+      { "momento": "integrador", "instrumento": "hetero_evaluacion", "tipo": "proyecto", "titulo": "Defensa Final Postgrado", "nota_porcentaje": 0.0, "ponderacion": 0.25 }
+    ],
+    "ext": {}
+  },
+  "taller_aprobado_canonical": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "cualitativa_taller",
+    "tipo_resultado": "A",
+    "nota_original": "A",
+    "modalidad_evaluacion": "presencial",
+    "competencias": ["conciencia-ambiental"],
+    "evaluaciones": [
+      { "momento": "integrador", "instrumento": "co_evaluacion", "tipo": "taller", "titulo": "Taller Desarrollo Humano 0 UC", "nota_porcentaje": 90.0, "ponderacion": 0.25 }
+    ],
+    "ext": {}
+  },
+  "taller_no_aprobado_canonical": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "cualitativa_taller",
+    "tipo_resultado": "NA",
+    "nota_original": "NA",
+    "modalidad_evaluacion": "presencial",
+    "competencias": ["conciencia-ambiental"],
+    "evaluaciones": [
+      { "momento": "integrador", "instrumento": "co_evaluacion", "tipo": "taller", "titulo": "Taller Desarrollo Humano 0 UC", "nota_porcentaje": 35.0, "ponderacion": 0.25 }
+    ],
+    "ext": {}
+  }
+}

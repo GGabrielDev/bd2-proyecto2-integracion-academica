@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/canonical/calificacion-detalle.schema.json",
+  "title": "Detalle Canónico de Evaluación Académica UNEG",
+  "description": "Valida la columna calificaciones.detalle_evaluacion_json tras la adaptación canónica hacia la escala y normativa UNEG.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fuente_version",
+    "escala_origen",
+    "tipo_resultado",
+    "nota_original",
+    "modalidad_evaluacion",
+    "competencias",
+    "evaluaciones"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "fuente_version": {
+      "type": "string",
+      "pattern": "^[a-z_]+-v[0-9]+$"
+    },
+    "escala_origen": {
+      "type": "string",
+      "enum": ["0-20", "0-100", "1-10", "cualitativa_taller", "observacion"]
+    },
+    "tipo_resultado": {
+      "type": "string",
+      "enum": ["numerica", "OB", "NP", "A", "NA"]
+    },
+    "nota_original": {
+      "type": ["number", "string"]
+    },
+    "modalidad_evaluacion": {
+      "type": "string",
+      "enum": ["presencial", "tutorial", "distancia", "extraordinaria"]
+    },
+    "competencias": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{2,40}$"
+      }
+    },
+    "evaluaciones": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "$ref": "https://uneg-academico.local/schemas/common/evaluacion-item.schema.json"
+      }
+    },
+    "alertas_reglamentarias": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "observaciones": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "ext": {
+      "$ref": "https://uneg-academico.local/schemas/common/ext.schema.json"
+    }
+  }
+}

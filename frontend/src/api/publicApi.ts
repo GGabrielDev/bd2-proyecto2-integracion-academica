@@ -9,12 +9,70 @@ import {
 import type {
   CatalogoUnidadesQuery,
   CatalogoUnidadesResponse,
+  CompetenciaEstadistica,
   EstadisticasCompetenciasResponse,
   HealthStatusResponse,
   LapsosResponse,
   RendimientoEvaluacionesResponse,
   SourcedResult,
 } from './types';
+
+interface BackendCompetenciaRow {
+  readonly competencia: string;
+  readonly total_calificaciones?: number;
+  readonly total_evaluaciones?: number;
+  readonly total_aprobadas?: number;
+  readonly total_aprobados?: number;
+  readonly tasa_aprobacion_pct?: number;
+  readonly promedio_nota_uneg?: number | string | null;
+  readonly promedio_nota_definitiva?: number | string | null;
+  readonly promedio_porcentual?: number | string | null;
+}
+
+interface BackendCompetenciasResponse {
+  readonly periodo?: string | null;
+  readonly periodo_codigo?: string;
+  readonly items: readonly BackendCompetenciaRow[];
+}
+
+function normalizeCompetencias(
+  raw: BackendCompetenciasResponse,
+  fallbackPeriodo: string,
+): EstadisticasCompetenciasResponse {
+  const items: CompetenciaEstadistica[] = raw.items.map((row) => {
+    const total = Number(row.total_calificaciones ?? row.total_evaluaciones ?? 0);
+    const aprobados = Number(row.total_aprobadas ?? row.total_aprobados ?? 0);
+    const tasa =
+      typeof row.tasa_aprobacion_pct === 'number'
+        ? row.tasa_aprobacion_pct
+        : total > 0
+          ? Number(((aprobados / total) * 100).toFixed(2))
+          : 0;
+    const promedioNota = Number(
+      row.promedio_nota_uneg ?? row.promedio_nota_definitiva ?? 0,
+    );
+    const promedioPct =
+      row.promedio_porcentual !== undefined && row.promedio_porcentual !== null
+        ? Number(row.promedio_porcentual)
+        : promedioNota > 0
+          ? Number((promedioNota * 10).toFixed(1))
+          : 0;
+
+    return {
+      competencia: row.competencia,
+      total_evaluaciones: total,
+      total_aprobados: aprobados,
+      tasa_aprobacion_pct: tasa,
+      promedio_nota_definitiva: Number.isFinite(promedioNota) ? promedioNota : 0,
+      promedio_porcentual: Number.isFinite(promedioPct) ? promedioPct : 0,
+    };
+  });
+
+  return {
+    periodo_codigo: raw.periodo_codigo ?? raw.periodo ?? fallbackPeriodo,
+    items,
+  };
+}
 
 /**
  * Ejecuta una petición pública tipada contra /api/v1 y hace fallback explícito
@@ -90,11 +148,16 @@ export async function fetchEstadisticasCompetencias(
   signal?: AbortSignal,
 ): Promise<SourcedResult<EstadisticasCompetenciasResponse>> {
   return withLocalFallback(
-    () =>
-      apiRequest<EstadisticasCompetenciasResponse>('/api/v1/academico/estadisticas/competencias', {
-        query: { periodo_codigo: periodoCodigo },
-        signal,
-      }),
+    async () => {
+      const raw = await apiRequest<BackendCompetenciasResponse>(
+        '/api/v1/academico/estadisticas/competencias',
+        {
+          query: { periodo: periodoCodigo },
+          signal,
+        },
+      );
+      return normalizeCompetencias(raw, periodoCodigo);
+    },
     () => getMockCompetencias(periodoCodigo),
     signal,
   );
@@ -105,14 +168,24 @@ export async function fetchRendimientoEvaluaciones(
   signal?: AbortSignal,
 ): Promise<SourcedResult<RendimientoEvaluacionesResponse>> {
   return withLocalFallback(
-    () =>
-      apiRequest<RendimientoEvaluacionesResponse>(
-        '/api/v1/academico/estadisticas/rendimiento-evaluaciones',
-        {
-          query: { periodo_codigo: periodoCodigo },
-          signal,
-        },
-      ),
+    async () => {
+      const raw = await apiRequest<{
+        readonly periodo?: string;
+        readonly periodo_codigo?: string;
+        readonly items: RendimientoEvaluacionesResponse['items'];
+      }>('/api/v1/academico/estadisticas/rendimiento-evaluaciones', {
+        query: { periodo: periodoCodigo },
+        signal,
+      });
+      return {
+        periodo_codigo: raw.periodo_codigo ?? raw.periodo ?? periodoCodigo,
+        items: raw.items.map((item) => ({
+          ...item,
+          total_registros: Number(item.total_registros),
+          promedio_porcentual_componente: Number(item.promedio_porcentual_componente),
+        })),
+      };
+    },
     () => getMockRendimiento(periodoCodigo),
     signal,
   );

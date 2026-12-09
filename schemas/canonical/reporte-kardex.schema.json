@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/canonical/reporte-kardex.schema.json",
+  "title": "Reporte Canónico de Kardex Académico UNEG",
+  "description": "Valida el documento JSON consolidado de salida del Kardex estudiantil por cédula e Índice Académico Art. 34.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generado_en",
+    "estudiante",
+    "resumen",
+    "historial_academico"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "generado_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "estudiante": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cedula",
+        "nombre_completo",
+        "sede",
+        "proyecto_carrera",
+        "nivel_estudio",
+        "tipo_alumno",
+        "cohorte",
+        "estado_academico",
+        "beneficio_socioeconomico_tipo"
+      ],
+      "properties": {
+        "cedula": {
+          "type": "string",
+          "pattern": "^[VEJG]-?[0-9]{5,12}$"
+        },
+        "nombre_completo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "sede": {
+          "type": "string",
+          "enum": ["Puerto Ordaz", "Ciudad Bolívar", "Guasipati", "El Callao"]
+        },
+        "proyecto_carrera": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "nivel_estudio": {
+          "type": "string",
+          "enum": ["pregrado_tsu", "pregrado_profesional", "postgrado"]
+        },
+        "tipo_alumno": {
+          "type": "string",
+          "enum": ["aspirante", "regular", "especial", "libre", "oyente"]
+        },
+        "cohorte": {
+          "type": "integer",
+          "minimum": 1982,
+          "maximum": 2100
+        },
+        "estado_academico": {
+          "type": "string",
+          "enum": [
+            "activo",
+            "inactivo",
+            "no_inscrito",
+            "regimen_condicional",
+            "retiro_temporal",
+            "suspension_temporal",
+            "retiro_definitivo",
+            "suspension_definitiva",
+            "egresado",
+            "expulsado"
+          ]
+        },
+        "beneficio_socioeconomico_tipo": {
+          "type": ["string", "null"],
+          "enum": [
+            "beca_basica",
+            "beca_residencia",
+            "beca_excelencia",
+            "ayudantia_formacion_integral",
+            "ayudantia_basica_profesional",
+            "ayudantia_deportiva",
+            "ayudantia_cultural",
+            "preparador",
+            "estudiante_asesor",
+            null
+          ]
+        }
+      }
+    },
+    "resumen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unidades_cursadas",
+        "unidades_aprobadas",
+        "creditos_cursados",
+        "creditos_aprobados",
+        "indice_academico_art34",
+        "mencion_proyectada"
+      ],
+      "properties": {
+        "unidades_cursadas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unidades_aprobadas": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "creditos_cursados": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "creditos_aprobados": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "indice_academico_art34": {
+          "type": ["number", "null"],
+          "minimum": 1,
+          "maximum": 10
+        },
+        "mencion_proyectada": {
+          "type": ["string", "null"],
+          "enum": ["Cum Laude", "Magna Cum Laude", "Suma Cum Laude", null]
+        }
+      }
+    },
+    "historial_academico": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lapso",
+          "tipo_lapso",
+          "asignatura_codigo",
+          "asignatura_nombre",
+          "tipo_unidad",
+          "creditos",
+          "seccion",
+          "intento_numero",
+          "nota_definitiva",
+          "nota_porcentual",
+          "tipo_resultado",
+          "estado_aprobacion",
+          "porcentaje_asistencia",
+          "version_calificacion",
+          "competencias"
+        ],
+        "properties": {
+          "lapso": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 20
+          },
+          "tipo_lapso": {
+            "type": "string",
+            "enum": ["semestre_regular", "civa_intensivo", "trimestre_postgrado", "modular_postgrado"]
+          },
+          "asignatura_codigo": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 25
+          },
+          "asignatura_nombre": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 150
+          },
+          "tipo_unidad": {
+            "type": "string",
+            "enum": ["regular", "taller_desarrollo_humano", "proyecto_investigacion"]
+          },
+          "creditos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "seccion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "intento_numero": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "nota_definitiva": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 10
+          },
+          "nota_porcentual": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "tipo_resultado": {
+            "type": "string",
+            "enum": ["numerica", "OB", "NP", "A", "NA"]
+          },
+          "estado_aprobacion": {
+            "type": "string",
+            "enum": ["aprobado", "reprobado", "observacion_ob", "no_presento", "en_curso"]
+          },
+          "porcentaje_asistencia": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "version_calificacion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "competencias": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{2,40}$"
+            }
+          },
+          "alertas_reglamentarias": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    }
+  }
+}

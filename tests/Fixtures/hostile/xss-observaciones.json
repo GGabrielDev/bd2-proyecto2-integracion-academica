@@ -1,0 +1,41 @@
+{
+  "ext_admision_xss": {
+    "source_version": "ext_admision-v1",
+    "student_dni": "V-29111333",
+    "first_name": "<script>alert(1)</script>",
+    "last_name": "Usuario<img src=x onerror=alert(1)>",
+    "institutional_email": "xss.test@uneg.edu.ve",
+    "campus_code": "POZ",
+    "program_name": "Ingeniería en Informática",
+    "study_level": "undergraduate_eng",
+    "student_type": "regular",
+    "cohort_year": 2025,
+    "academic_status": "enrolled_active"
+  },
+  "canonical_detalle_xss": {
+    "schema_version": "1.0",
+    "fuente_version": "ext_lms-v1",
+    "escala_origen": "0-100",
+    "tipo_resultado": "numerica",
+    "nota_original": 78.5,
+    "modalidad_evaluacion": "presencial",
+    "competencias": ["sql-avanzado"],
+    "evaluaciones": [
+      {
+        "momento": "procesos",
+        "instrumento": "hetero_evaluacion",
+        "tipo": "parcial",
+        "titulo": "Parcial <script>alert('xss')</script>",
+        "nota_porcentaje": 78.5,
+        "ponderacion": 0.25
+      }
+    ],
+    "observaciones": "<script>alert(1)</script> y <svg onload=alert(1)>",
+    "ext": {}
+  },
+  "expected_html_escaped_substrings": [
+    "&lt;script&gt;alert(1)&lt;/script&gt;",
+    "&lt;img src=x onerror=alert(1)&gt;",
+    "&lt;svg onload=alert(1)&gt;"
+  ]
+}

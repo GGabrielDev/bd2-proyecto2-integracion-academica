@@ -1,0 +1,17 @@
+{
+  "source_version": "ext_registro-v1",
+  "student_dni": "V-28456789",
+  "course_code": "INF-4214",
+  "term_code": "2026-I",
+  "section_id": "01",
+  "attempt": 1,
+  "delivery_mode": "in_person",
+  "enrollment_state": "active",
+  "enrolled_at": "2026-03-16",
+  "student_override_attempt": {
+    "first_name": "Nombre Sobrescrito Externo",
+    "last_name": "Apellido Falso",
+    "campus_code": "BOL",
+    "academic_status": "expelled"
+  }
+}

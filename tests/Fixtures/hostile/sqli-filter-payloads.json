@@ -1,0 +1,18 @@
+{
+  "cedula_params": [
+    "V-28456789' OR '1'='1",
+    "V-28456789; DROP TABLE estudiantes; --",
+    "V-28456789' UNION SELECT id, email, password_hash FROM usuarios --"
+  ],
+  "order_by_params": [
+    "nota_definitiva DESC; DELETE FROM calificaciones; --",
+    "(SELECT CASE WHEN (1=1) THEN apellidos ELSE cedula END)"
+  ],
+  "search_termino_params": [
+    "Bases%' OR 1=1 --",
+    "\" OR \"\"=\""
+  ],
+  "json_path_params": [
+    "$.competencias') OR 1=1 --"
+  ]
+}

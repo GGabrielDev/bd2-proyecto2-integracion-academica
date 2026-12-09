@@ -1,0 +1,102 @@
+name: bd2
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?}
+      MYSQL_USER: ${DB_USERNAME:?}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+    # MySQL remains private: no host port is published.
+    volumes:
+      - bd2_mysql_data:/var/lib/mysql
+      - ../database/migrations/001_schema_uneg.sql:/docker-entrypoint-initdb.d/01_schema_uneg.sql:ro
+      - ../database/seeds/001_seed_uneg.sql:/docker-entrypoint-initdb.d/02_seed_uneg.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - db_internal
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/php/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_URL: ${APP_PUBLIC_BASE_URL:?}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:?}
+      DB_USERNAME: ${DB_USERNAME:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      EXTERNAL_API_BASE_URL: ${EXTERNAL_API_BASE_URL:-http://web}
+      SOURCE_ADMISION_TOKEN: ${SOURCE_ADMISION_TOKEN:-}
+      SOURCE_BIENESTAR_TOKEN: ${SOURCE_BIENESTAR_TOKEN:-}
+      SOURCE_REGISTRO_TOKEN: ${SOURCE_REGISTRO_TOKEN:-}
+      SOURCE_LMS_TOKEN: ${SOURCE_LMS_TOKEN:-}
+      ARCHIVE_DEFAULT_DRIVER: ${ARCHIVE_DEFAULT_DRIVER:-local_mount}
+      ARCHIVE_LOCAL_BASE_PATH: /mnt/acervo-archivos
+      ARCHIVE_S3_ENDPOINT: ${ARCHIVE_S3_ENDPOINT:-}
+      ARCHIVE_S3_BUCKET: ${ARCHIVE_S3_BUCKET:-}
+      ARCHIVE_S3_REGION: ${ARCHIVE_S3_REGION:-us-east-1}
+      ARCHIVE_S3_ACCESS_KEY: ${ARCHIVE_S3_ACCESS_KEY:-}
+      ARCHIVE_S3_SECRET_KEY: ${ARCHIVE_S3_SECRET_KEY:-}
+      ARCHIVE_REMOTE_HTTP_BASE_URL: ${ARCHIVE_REMOTE_HTTP_BASE_URL:-}
+      ARCHIVE_REMOTE_HTTP_TOKEN: ${ARCHIVE_REMOTE_HTTP_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-uneg_hub_session}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      AUTH_MAX_LOGIN_ATTEMPTS: ${AUTH_MAX_LOGIN_ATTEMPTS:-5}
+      AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-300}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+    volumes:
+      - bd2_archive_data:/mnt/acervo-archivos
+    networks:
+      - db_internal
+      - app_network
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    # The central VPS Caddy reaches this service over the external proxy network.
+    # No host port is published here.
+    networks:
+      app_network:
+      proxy:
+        aliases:
+          - bd2-web
+
+networks:
+  db_internal:
+    driver: bridge
+    internal: true
+  app_network:
+    driver: bridge
+  proxy:
+    external: true
+
+volumes:
+  bd2_mysql_data:
+    name: bd2_mysql_data
+  bd2_archive_data:
+    name: bd2_archive_data

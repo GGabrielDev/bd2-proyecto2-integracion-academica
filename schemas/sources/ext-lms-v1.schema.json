@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/sources/ext-lms-v1.schema.json",
+  "title": "Contrato Referencial Externo ext_lms-v1",
+  "description": "Esquema diagnóstico referencial para calificaciones del LMS externo (v1). No bloquea adaptaciones válidas.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "source_version",
+    "student_dni",
+    "course_code",
+    "term_code",
+    "scale",
+    "score_pct",
+    "result_kind",
+    "eval_mode",
+    "skills",
+    "assessments"
+  ],
+  "properties": {
+    "source_version": {
+      "type": "string",
+      "const": "ext_lms-v1"
+    },
+    "student_dni": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 20
+    },
+    "course_code": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 25
+    },
+    "term_code": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 20
+    },
+    "scale": {
+      "type": "string",
+      "enum": ["0-20", "0-100", "1-10", "qualitative", "observation"]
+    },
+    "score_pct": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "result_kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "attendance_pct": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "eval_mode": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 40
+      }
+    },
+    "assessments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["phase", "technique", "kind", "label", "pct"],
+        "properties": {
+          "phase": { "type": "string" },
+          "technique": { "type": "string" },
+          "kind": { "type": "string" },
+          "label": { "type": "string", "minLength": 1 },
+          "pct": { "type": "number", "minimum": 0, "maximum": 100 },
+          "weight": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  }
+}

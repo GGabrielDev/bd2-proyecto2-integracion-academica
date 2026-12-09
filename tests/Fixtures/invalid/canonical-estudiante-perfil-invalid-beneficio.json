@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "fuente_version": "ext_admision-v1",
+  "beneficio_socioeconomico": {
+    "tipo": "subsidio_externo_invalido",
+    "lapso_vigencia": "2026-I",
+    "porcentaje_cobertura": 100,
+    "horas_semanales": 0,
+    "actividad_social_cumplida": true,
+    "fuente": "ext_bienestar-v1"
+  },
+  "ext": {}
+}

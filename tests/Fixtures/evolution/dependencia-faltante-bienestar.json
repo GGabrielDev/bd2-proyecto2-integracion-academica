@@ -1,0 +1,10 @@
+{
+  "source_version": "ext_bienestar-v1",
+  "citizen_id": "V-99000111",
+  "grant_category": "basic_scholarship",
+  "term_code": "2026-I",
+  "coverage_pct": 80,
+  "weekly_hours": 0,
+  "social_service_done": false,
+  "external_ref": "EXT-SCH-MISSING-99"
+}

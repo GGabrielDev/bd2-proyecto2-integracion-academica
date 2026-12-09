@@ -8,6 +8,13 @@ frontend/.vite/
 .env
 .env.local
 .env.*.local
+deploy/.backup-tmp/
+backups/
+*.sql
+!database/migrations/*.sql
+!database/seeds/*.sql
+*.sql.gz
+*.tar.gz
 
 # Cachés y reportes de pruebas / cobertura
 .phpunit.result.cache

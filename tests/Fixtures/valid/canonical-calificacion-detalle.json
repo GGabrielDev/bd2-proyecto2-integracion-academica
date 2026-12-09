@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "fuente_version": "ext_lms-v2",
+  "escala_origen": "0-20",
+  "tipo_resultado": "numerica",
+  "nota_original": 15.7,
+  "modalidad_evaluacion": "presencial",
+  "competencias": ["modelado-json", "sql-avanzado"],
+  "evaluaciones": [
+    { "momento": "inicial", "instrumento": "auto_evaluacion", "tipo": "taller", "titulo": "Diagnóstico Relacional", "nota_porcentaje": 80, "ponderacion": 0.15 },
+    { "momento": "procesos", "instrumento": "hetero_evaluacion", "tipo": "parcial", "titulo": "Parcial SQL/JSON", "nota_porcentaje": 75, "ponderacion": 0.25 },
+    { "momento": "procesos", "instrumento": "co_evaluacion", "tipo": "laboratorio", "titulo": "Laboratorio MySQL 8.4", "nota_porcentaje": 82, "ponderacion": 0.25 },
+    { "momento": "integrador", "instrumento": "hetero_evaluacion", "tipo": "actividad_integradora", "titulo": "Proyecto Integrador", "nota_porcentaje": 78, "ponderacion": 0.35 }
+  ],
+  "alertas_reglamentarias": [
+    "Art. 10 Res. CU-O-06-424: actividad 'Proyecto Integrador' con ponderación 0.35 excede el tope sugerido de 0.25."
+  ],
+  "ext": {
+    "proctoring_score": 99
+  }
+}

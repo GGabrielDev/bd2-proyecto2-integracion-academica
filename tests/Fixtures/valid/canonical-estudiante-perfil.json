@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "fuente_version": "ext_admision-v1",
+  "beneficio_socioeconomico": {
+    "tipo": "beca_excelencia",
+    "lapso_vigencia": "2026-I",
+    "porcentaje_cobertura": 100,
+    "horas_semanales": 0,
+    "actividad_social_cumplida": true,
+    "fuente": "ext_bienestar-v1",
+    "referencia_externa": "EXT-SCH-2026-01"
+  },
+  "contacto_emergencia": {
+    "nombre": "Luis Rondón",
+    "parentesco": "Padre",
+    "telefono": "+58-414-8523410"
+  },
+  "datos_ingreso": {
+    "modalidad_ingreso": "equivalencia_externa",
+    "sede_destino": "Puerto Ordaz"
+  },
+  "ext": {}
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "fuente_version": "ext_lms-v1",
+  "escala_origen": "0-100",
+  "tipo_resultado": "numerica",
+  "nota_original": 78.5,
+  "modalidad_evaluacion": "presencial",
+  "competencias": [],
+  "evaluaciones": [
+    { "momento": "inicial", "instrumento": "auto_evaluacion", "tipo": "taller", "titulo": "Diagnóstico", "nota_porcentaje": 80, "ponderacion": 0.25 }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/canonical/estudiante-perfil.schema.json",
+  "title": "Perfil Canónico de Estudiante UNEG",
+  "description": "Valida la columna estudiantes.perfil_json tras la capa de adaptación y enriquecimiento BSEUNEG.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fuente_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "fuente_version": {
+      "type": "string",
+      "pattern": "^[a-z_]+-v[0-9]+$"
+    },
+    "beneficio_socioeconomico": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "tipo",
+        "lapso_vigencia",
+        "porcentaje_cobertura",
+        "horas_semanales",
+        "actividad_social_cumplida",
+        "fuente"
+      ],
+      "properties": {
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "beca_basica",
+            "beca_residencia",
+            "beca_excelencia",
+            "ayudantia_formacion_integral",
+            "ayudantia_basica_profesional",
+            "ayudantia_deportiva",
+            "ayudantia_cultural",
+            "preparador",
+            "estudiante_asesor"
+          ]
+        },
+        "lapso_vigencia": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "porcentaje_cobertura": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "horas_semanales": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "actividad_social_cumplida": {
+          "type": "boolean"
+        },
+        "fuente": {
+          "type": "string",
+          "pattern": "^[a-z_]+-v[0-9]+$"
+        },
+        "referencia_externa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "contacto_emergencia": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "parentesco",
+        "telefono"
+      ],
+      "properties": {
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "parentesco": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "telefono": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        }
+      }
+    },
+    "datos_ingreso": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modalidad_ingreso": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "sede_destino": {
+          "type": "string",
+          "enum": ["Puerto Ordaz", "Ciudad Bolívar", "Guasipati", "El Callao"]
+        }
+      }
+    },
+    "ext": {
+      "$ref": "https://uneg-academico.local/schemas/common/ext.schema.json"
+    }
+  }
+}

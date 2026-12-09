@@ -1,0 +1,8 @@
+# Include this site block in the VPS's central Caddyfile.
+# The central Caddy container must already be connected to the external Docker
+# network named `proxy`.
+# Define APP_DOMAIN in the central Caddy environment (defaults to bd2.gaboggamer.online).
+
+{$APP_DOMAIN:bd2.gaboggamer.online} {
+    reverse_proxy bd2-web:80
+}

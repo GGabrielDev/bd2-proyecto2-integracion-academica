@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "fuente_version": "ext_admision-v1",
+  "beneficio_socioeconomico": null,
+  "contacto_emergencia": {
+    "nombre": "Carmen Mendoza",
+    "parentesco": "Madre",
+    "telefono": "+58-424-9112233"
+  },
+  "datos_ingreso": {
+    "modalidad_ingreso": "asignacion_opsu",
+    "sede_destino": "Guasipati"
+  },
+  "ext": {}
+}

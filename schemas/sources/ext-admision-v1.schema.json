@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/sources/ext-admision-v1.schema.json",
+  "title": "Contrato Referencial Externo ext_admision-v1",
+  "description": "Esquema diagnóstico referencial para el sistema externo de admisión. No bloquea adaptaciones válidas.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "source_version",
+    "student_dni",
+    "first_name",
+    "last_name",
+    "institutional_email",
+    "campus_code",
+    "program_name",
+    "study_level",
+    "student_type",
+    "cohort_year",
+    "academic_status"
+  ],
+  "properties": {
+    "source_version": {
+      "type": "string",
+      "const": "ext_admision-v1"
+    },
+    "student_dni": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 20
+    },
+    "first_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "last_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "institutional_email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 190
+    },
+    "campus_code": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 30
+    },
+    "program_name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 150
+    },
+    "study_level": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 50
+    },
+    "student_type": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 50
+    },
+    "cohort_year": {
+      "type": "integer",
+      "minimum": 1980,
+      "maximum": 2100
+    },
+    "academic_status": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60
+    },
+    "emergency_contact": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["name", "relationship", "phone"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "relationship": { "type": "string", "minLength": 1 },
+        "phone": { "type": "string", "minLength": 5 }
+      }
+    }
+  }
+}

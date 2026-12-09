@@ -9,10 +9,14 @@ use App\Application\Adapters\ExtBienestarAdapter;
 use App\Application\Adapters\ExtLmsJsonAdapter;
 use App\Application\Adapters\ExtLmsXmlAdapter;
 use App\Application\Adapters\ExtRegistroAdapter;
+use App\Application\UseCases\CanonicalDtoHydrator;
 use App\Domain\Contract\ContractAdapterInterface;
 use App\Domain\Exception\AdaptationException;
 use App\Domain\Exception\XmlSecurityException;
+use App\Domain\Model\EstadoInscripcion;
 use App\Infrastructure\Validation\OpisJsonSchemaValidator;
+use App\MockSources\ExtAdmisionProvider;
+use App\MockSources\ExtBienestarProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Stringable;
@@ -499,6 +503,84 @@ XML;
                 self::assertInstanceOf($expectedEx, $e);
             }
         }
+    }
+
+    public function testExtAdmisionProviderPayloadsAllAdaptCleanlyIncludingV27123456(): void
+    {
+        $adapter = new ExtAdmisionAdapter($this->schemaValidator);
+        $payload = (new ExtAdmisionProvider())->getApplicants(false);
+
+        $byCedula = [];
+        foreach ($payload['items'] as $item) {
+            $result = $adapter->adapt($item);
+            $byCedula[$result->canonicalData['cedula']] = $result->canonicalData;
+            $schemaCheck = $this->schemaValidator->validateEstudiantePerfil($result->canonicalData['perfil_json']);
+            self::assertTrue($schemaCheck['valid'], json_encode($schemaCheck['errors']) ?: '');
+        }
+
+        self::assertArrayHasKey('V-27123456', $byCedula);
+        self::assertSame('Ciudad Bolívar', $byCedula['V-27123456']['sede']);
+        self::assertSame('regimen_condicional', $byCedula['V-27123456']['estado_academico']);
+    }
+
+    public function testExtBienestarProviderPayloadsAllAdaptCleanlyIncludingV27123456(): void
+    {
+        $adapter = new ExtBienestarAdapter();
+        $payload = (new ExtBienestarProvider())->getGrants(false);
+
+        $byCedula = [];
+        foreach ($payload['items'] as $item) {
+            $result = $adapter->adapt($item);
+            $byCedula[$result->canonicalData['cedula']] = $result->canonicalData;
+        }
+
+        self::assertArrayHasKey('V-27123456', $byCedula);
+        self::assertSame('ayudantia_basica_profesional', $byCedula['V-27123456']['beneficio_socioeconomico']['tipo']);
+    }
+
+    public function testExtRegistroAdapterMapsCompletedEnrollmentStateToValidMysqlEnum(): void
+    {
+        $adapter = new ExtRegistroAdapter();
+        $payload = $this->loadJsonArray('valid/ext_registro-v1.json');
+        $payload['enrollment_state'] = 'completed';
+
+        $result = $adapter->adapt($payload);
+
+        self::assertSame('aprobado', $result->canonicalData['estado_inscripcion']);
+        self::assertContains($result->canonicalData['estado_inscripcion'], EstadoInscripcion::values());
+    }
+
+    public function testCanonicalDtoHydratorCollectsWarningsForUnknownOptionalKeysOnPeriodoAndAsignatura(): void
+    {
+        $logger = new SpyLogger();
+
+        $termWarnings = CanonicalDtoHydrator::extractPeriodoWarnings([
+            'source_version' => 'ext_registro-v1',
+            'term_code' => '2026-I',
+            'term_name' => 'Semestre Regular 2026-I',
+            'term_kind' => 'regular_semester',
+            'starts_on' => '2026-03-16',
+            'ends_on' => '2026-07-03',
+            'is_active' => true,
+            'extra_term_flag' => 'legacy',
+        ], $logger);
+
+        $courseWarnings = CanonicalDtoHydrator::extractAsignaturaWarnings([
+            'source_version' => 'ext_registro-v1',
+            'course_code' => 'INF-4214',
+            'title' => 'Bases de Datos II',
+            'unit_category' => 'regular_subject',
+            'credit_units' => 4,
+            'knowledge_area' => 'Ingeniería en Informática',
+            'department' => 'Ciencia y Tecnología',
+            'syllabus_url' => 'https://example.invalid/syllabus',
+        ], $logger);
+
+        self::assertNotEmpty($termWarnings);
+        self::assertStringContainsString('extra_term_flag', $termWarnings[0]);
+        self::assertNotEmpty($courseWarnings);
+        self::assertStringContainsString('syllabus_url', $courseWarnings[0]);
+        self::assertCount(2, $logger->warnings);
     }
 
     private function loadFixture(string $relativePath): string

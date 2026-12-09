@@ -38,25 +38,23 @@ final class PdoEstudianteReconciler extends AbstractPdoRepository
         array $warnings = [],
     ): array {
         if (!$this->sourceOfTruthPolicy->canModifyStudentIdentity($sourceCode)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $rawPayload): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    loteId: $loteId,
-                    entidadTipo: 'estudiante',
-                    claveNatural: $dto->cedula,
-                    versionContrato: $dto->fuenteVersion,
-                    estado: 'omitido_precedencia',
-                    motivoError: 'source_of_truth_conflict',
-                    payloadRaw: $rawPayload,
-                    errores: [
-                        'source' => $sourceCode,
-                        'authoritative_source' => $this->sourceOfTruthPolicy->authoritativeSourceFor(SourceOfTruthPolicy::DOMAIN_ESTUDIANTES)->value,
-                        'domain' => SourceOfTruthPolicy::DOMAIN_ESTUDIANTES,
-                    ],
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'estudiantes', $dto->cedula, $dto->toArray());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                loteId: $loteId,
+                entidadTipo: 'estudiante',
+                claveNatural: $dto->cedula,
+                versionContrato: $dto->fuenteVersion,
+                sourceCode: $sourceCode,
+                auditEntity: 'estudiantes',
+                rawPayload: $rawPayload,
+                attemptedFields: $dto->toArray(),
+                errores: [
+                    'source' => $sourceCode,
+                    'authoritative_source' => $this->sourceOfTruthPolicy->authoritativeSourceFor(SourceOfTruthPolicy::DOMAIN_ESTUDIANTES)->value,
+                    'domain' => SourceOfTruthPolicy::DOMAIN_ESTUDIANTES,
+                ],
+            );
 
-                return ['status' => 'omitido_precedencia', 'estudiante_id' => null, 'evento_id' => $eventoId];
-            });
+            return ['status' => 'omitido_precedencia', 'estudiante_id' => null, 'evento_id' => $eventoId];
         }
 
         return $this->runInTransaction(function () use ($loteId, $sistemaFuenteId, $dto, $rawPayload, $warnings): array {
@@ -137,24 +135,22 @@ final class PdoEstudianteReconciler extends AbstractPdoRepository
         array $warnings = [],
     ): array {
         if (!$this->sourceOfTruthPolicy->canModifyBenefit($sourceCode)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $rawPayload): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    loteId: $loteId,
-                    entidadTipo: 'beneficio_socioeconomico',
-                    claveNatural: $dto->cedula,
-                    versionContrato: $dto->fuente,
-                    estado: 'omitido_precedencia',
-                    motivoError: 'source_of_truth_conflict',
-                    payloadRaw: $rawPayload,
-                    errores: [
-                        'source' => $sourceCode,
-                        'authoritative_source' => $this->sourceOfTruthPolicy->authoritativeSourceFor(SourceOfTruthPolicy::DOMAIN_BENEFICIOS)->value,
-                    ],
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'estudiantes.beneficio_socioeconomico', $dto->cedula, $dto->toProfileFragment());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                loteId: $loteId,
+                entidadTipo: 'beneficio_socioeconomico',
+                claveNatural: $dto->cedula,
+                versionContrato: $dto->fuente,
+                sourceCode: $sourceCode,
+                auditEntity: 'estudiantes.beneficio_socioeconomico',
+                rawPayload: $rawPayload,
+                attemptedFields: $dto->toProfileFragment(),
+                errores: [
+                    'source' => $sourceCode,
+                    'authoritative_source' => $this->sourceOfTruthPolicy->authoritativeSourceFor(SourceOfTruthPolicy::DOMAIN_BENEFICIOS)->value,
+                ],
+            );
 
-                return ['status' => 'omitido_precedencia', 'estudiante_id' => null, 'evento_id' => $eventoId];
-            });
+            return ['status' => 'omitido_precedencia', 'estudiante_id' => null, 'evento_id' => $eventoId];
         }
 
         return $this->runInTransaction(function () use ($loteId, $dto, $rawPayload, $warnings): array {

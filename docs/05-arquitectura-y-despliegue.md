@@ -22,6 +22,7 @@ bd2-proyecto2-integracion-academica/
 ├── backend/
 │   ├── composer.json
 │   ├── phpunit.xml
+│   ├── bin/bootstrap_admin.php          # Script CLI de provisionamiento de admin inicial en producción
 │   ├── public/index.php                 # Front controller Slim 4
 │   └── src/
 │       ├── Http/                        # Controllers, Middlewares (Auth, RBAC, Privacidad Kardex, ErrorHandler JSON estándar)

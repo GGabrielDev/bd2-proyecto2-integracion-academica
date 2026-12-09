@@ -42,27 +42,24 @@ final class PdoCalificacionReconciler extends AbstractPdoRepository
         $versionContrato = (string) ($dto->detalleEvaluacionJson['fuente_version'] ?? 'ext_lms-v2');
 
         if (!$this->sourceOfTruthPolicy->canModifyGrade($sourceCode)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $naturalKey, $versionContrato, $rawPayload, $dto, $entidadTipoEvento): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    $loteId,
-                    $entidadTipoEvento,
-                    $naturalKey,
-                    $versionContrato,
-                    'omitido_precedencia',
-                    'source_of_truth_conflict',
-                    $rawPayload,
-                    ['source' => $sourceCode]
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'calificaciones', $naturalKey, $dto->toArray());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                $loteId,
+                $entidadTipoEvento,
+                $naturalKey,
+                $versionContrato,
+                $sourceCode,
+                'calificaciones',
+                $rawPayload,
+                $dto->toArray(),
+            );
 
-                return [
-                    'status' => 'omitido_precedencia',
-                    'calificacion_id' => null,
-                    'version_actual' => null,
-                    'history_recorded' => false,
-                    'evento_id' => $eventoId,
-                ];
-            });
+            return [
+                'status' => 'omitido_precedencia',
+                'calificacion_id' => null,
+                'version_actual' => null,
+                'history_recorded' => false,
+                'evento_id' => $eventoId,
+            ];
         }
 
         return $this->runInTransaction(function () use (

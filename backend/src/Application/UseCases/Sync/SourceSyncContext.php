@@ -76,11 +76,15 @@ final class SourceSyncContext
     {
         $response = $this->httpClient->fetch($url, $headers, $query);
         if ($response->statusCode >= 400) {
+            $this->logger->warning('Fallo HTTP al consultar fuente externa.', [
+                'source' => $sourceVersion,
+                'status_code' => $response->statusCode,
+            ]);
             throw AdaptationException::invalidStructure(
                 source: $sourceVersion,
                 reasonCode: 'external_http_error',
                 message: sprintf('La fuente externa %s respondió HTTP %d.', $sourceVersion, $response->statusCode),
-                extraDetails: ['status_code' => $response->statusCode, 'url' => $url],
+                extraDetails: ['status_code' => $response->statusCode],
             );
         }
 
@@ -186,6 +190,58 @@ final class SourceSyncContext
             'lote_id' => $loteId,
             'lote_uuid' => $uuidLote,
         ], $summary);
+    }
+
+    /**
+     * Shared JSON batch sync pipeline: fetch -> beginBatch -> archive snapshot -> process items -> finalize.
+     *
+     * @param callable(array<string, mixed>, int): string $naturalKeyResolver
+     * @param callable(array<string, mixed>, int): string $itemProcessor
+     * @return array<string, mixed>
+     */
+    public function runSimpleJsonBatchSync(
+        SourceSyncTarget $target,
+        string $sourceCode,
+        string $endpointKey,
+        string $defaultEndpoint,
+        string $contractVersion,
+        string $entidadTipo,
+        callable $naturalKeyResolver,
+        callable $itemProcessor,
+    ): array {
+        $payload = $this->fetchJsonPayload(
+            $target->endpointUrl($endpointKey, $defaultEndpoint),
+            $target->headers,
+            $target->query,
+            $contractVersion,
+        );
+        $items = $this->extractItemsList($payload, $contractVersion);
+
+        $uuidLote = \App\Application\UseCases\CanonicalDtoHydrator::generateUuidV4();
+        $loteId = $this->ingestionRepo->beginBatch($uuidLote, $target->fuenteId(), $contractVersion, count($items));
+        $this->tryArchiveSnapshot($loteId, $uuidLote, $sourceCode, json_encode($payload, JSON_THROW_ON_ERROR), 'application/json');
+
+        $batchItems = [];
+        foreach ($items as $idx => $item) {
+            $arr = is_array($item) ? $item : ['invalid_item' => $item];
+            $batchItems[] = [
+                'clave_natural' => $naturalKeyResolver($arr, $idx),
+                'raw' => $arr,
+            ];
+        }
+
+        $summary = $this->ingestionRepo->processBatchItems(
+            $loteId,
+            $contractVersion,
+            $entidadTipo,
+            $batchItems,
+            static fn (array $entry): string => $itemProcessor(
+                is_array($entry['raw'] ?? null) ? $entry['raw'] : [],
+                $loteId,
+            ),
+        );
+
+        return $this->finalizeBatchResult($sourceCode, $uuidLote, $loteId, $summary);
     }
 
     /**

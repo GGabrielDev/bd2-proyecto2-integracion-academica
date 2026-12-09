@@ -6,6 +6,7 @@ namespace App\Application\Adapters;
 
 use App\Domain\Contract\AdaptationResult;
 use App\Domain\Exception\AdaptationException;
+use App\Domain\Model\EstadoInscripcion;
 use App\Domain\Model\InscripcionDto;
 
 /**
@@ -47,10 +48,14 @@ final class ExtRegistroAdapter extends AbstractExternalAdapter
     ];
 
     private const array ENROLLMENT_STATE_MAP = [
-        'active' => 'inscrito',
-        'enrolled' => 'inscrito',
-        'dropped' => 'retirado',
-        'completed' => 'finalizado',
+        'active' => EstadoInscripcion::INSCRITO->value,
+        'enrolled' => EstadoInscripcion::INSCRITO->value,
+        'dropped' => EstadoInscripcion::RETIRADO->value,
+        'completed' => EstadoInscripcion::APROBADO->value,
+        'passed' => EstadoInscripcion::APROBADO->value,
+        'failed' => EstadoInscripcion::REPROBADO->value,
+        'abandoned' => EstadoInscripcion::ABANDONO->value,
+        'ob' => EstadoInscripcion::OBSERVACION_OB->value,
     ];
 
     public function supports(string $sourceCode, string $contractVersion = ''): bool

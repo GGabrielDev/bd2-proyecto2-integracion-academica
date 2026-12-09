@@ -164,6 +164,13 @@ docker compose --env-file "$DEPLOY_DIR/.env" -f "$PROJECT_DIR/deploy/docker-comp
 
 Las migraciones deben ejecutarse después de verificar el respaldo y antes de considerar la actualización exitosa. Las migraciones destructivas, restauraciones de BD, eliminación de volúmenes y truncados requieren confirmación humana explícita en ese momento; no se ejecutan como parte de un flujo automático.
 
+En un primer despliegue limpio en producción (el archivo `database/seeds/002_seed_dev_users.sql` es exclusivo para dev/test y no se monta en `deploy/docker-compose.yml`), provisionar el administrador inicial usando `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (≥ 12 caracteres) y `BOOTSTRAP_ADMIN_NAME` en `/home/gabogg/docker/bd2/.env`:
+
+```bash
+docker compose --env-file "$DEPLOY_DIR/.env" -f "$PROJECT_DIR/deploy/docker-compose.yml" \
+  exec -T api php /var/www/html/backend/bin/bootstrap_admin.php
+```
+
 ### 5. Ejecutar smoke tests
 
 Como mínimo (también automatizado vía `php tests/Smoke/run_smoke.php` desde un host con PHP 8.4 o desde un contenedor de pruebas con `tests/` montado, como `api_test` en `deploy/docker-compose.test.yml`; el contenedor productivo `api` solo empaqueta `backend/` y `schemas/`):

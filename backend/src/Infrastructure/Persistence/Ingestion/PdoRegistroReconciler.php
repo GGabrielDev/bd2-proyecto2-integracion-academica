@@ -39,21 +39,18 @@ final class PdoRegistroReconciler extends AbstractPdoRepository
         string $versionContrato = 'ext_registro-v1',
     ): array {
         if (!$this->sourceOfTruthPolicy->isAuthoritativeFor($sourceCode, SourceOfTruthPolicy::DOMAIN_PERIODOS)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $versionContrato, $rawPayload): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    $loteId,
-                    'periodo',
-                    $dto->codigo,
-                    $versionContrato,
-                    'omitido_precedencia',
-                    'source_of_truth_conflict',
-                    $rawPayload,
-                    ['source' => $sourceCode]
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'periodos_academicos', $dto->codigo, $dto->toArray());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                $loteId,
+                'periodo',
+                $dto->codigo,
+                $versionContrato,
+                $sourceCode,
+                'periodos_academicos',
+                $rawPayload,
+                $dto->toArray(),
+            );
 
-                return ['status' => 'omitido_precedencia', 'periodo_id' => null, 'evento_id' => $eventoId];
-            });
+            return ['status' => 'omitido_precedencia', 'periodo_id' => null, 'evento_id' => $eventoId];
         }
 
         return $this->runInTransaction(function () use ($loteId, $dto, $rawPayload, $warnings, $versionContrato): array {
@@ -107,21 +104,18 @@ final class PdoRegistroReconciler extends AbstractPdoRepository
         string $versionContrato = 'ext_registro-v1',
     ): array {
         if (!$this->sourceOfTruthPolicy->isAuthoritativeFor($sourceCode, SourceOfTruthPolicy::DOMAIN_ASIGNATURAS)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $versionContrato, $rawPayload): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    $loteId,
-                    'asignatura',
-                    $dto->codigo,
-                    $versionContrato,
-                    'omitido_precedencia',
-                    'source_of_truth_conflict',
-                    $rawPayload,
-                    ['source' => $sourceCode]
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'asignaturas', $dto->codigo, $dto->toArray());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                $loteId,
+                'asignatura',
+                $dto->codigo,
+                $versionContrato,
+                $sourceCode,
+                'asignaturas',
+                $rawPayload,
+                $dto->toArray(),
+            );
 
-                return ['status' => 'omitido_precedencia', 'asignatura_id' => null, 'evento_id' => $eventoId];
-            });
+            return ['status' => 'omitido_precedencia', 'asignatura_id' => null, 'evento_id' => $eventoId];
         }
 
         return $this->runInTransaction(function () use ($loteId, $dto, $rawPayload, $warnings, $versionContrato): array {
@@ -187,21 +181,18 @@ final class PdoRegistroReconciler extends AbstractPdoRepository
         $naturalKey = sprintf('%s|%s|%s', $dto->cedula, $dto->asignaturaCodigo, $dto->periodoCodigo);
 
         if (!$this->sourceOfTruthPolicy->canModifyEnrollment($sourceCode)) {
-            return $this->runInTransaction(function () use ($loteId, $sourceCode, $naturalKey, $versionContrato, $rawPayload, $dto): array {
-                $eventoId = $this->batchStore->recordEvent(
-                    $loteId,
-                    'inscripcion',
-                    $naturalKey,
-                    $versionContrato,
-                    'omitido_precedencia',
-                    'source_of_truth_conflict',
-                    $rawPayload,
-                    ['source' => $sourceCode]
-                );
-                $this->batchStore->recordPrecedenceConflictAudit($sourceCode, 'inscripciones', $naturalKey, $dto->toArray());
+            $eventoId = $this->batchStore->recordPrecedenceConflict(
+                $loteId,
+                'inscripcion',
+                $naturalKey,
+                $versionContrato,
+                $sourceCode,
+                'inscripciones',
+                $rawPayload,
+                $dto->toArray(),
+            );
 
-                return ['status' => 'omitido_precedencia', 'inscripcion_id' => null, 'evento_id' => $eventoId];
-            });
+            return ['status' => 'omitido_precedencia', 'inscripcion_id' => null, 'evento_id' => $eventoId];
         }
 
         return $this->runInTransaction(function () use (

@@ -12,6 +12,7 @@ use App\Domain\Model\CalificacionDto;
 use App\Domain\Model\EscalaOrigen;
 use App\Domain\Model\EstadoAprobacion;
 use App\Domain\Model\TipoResultado;
+use App\Infrastructure\Persistence\Ingestion\PdoBatchEventStore;
 use App\Infrastructure\Persistence\PdoIngestionRepository;
 use App\Infrastructure\Validation\OpisJsonSchemaValidator;
 use App\Infrastructure\Xml\HardenedXmlParser;
@@ -92,6 +93,12 @@ final class ImportActaXmlUseCase
             $this->ingestionRepo->finishBatch($loteId, 1, 0, 0, 1, 'fallido');
             throw $exception;
         } catch (Throwable $exception) {
+            $this->logger->error('Error inesperado al importar acta XML.', [
+                'lote_uuid' => $uuidLote,
+                'root' => $rootName,
+                'exception_class' => $exception::class,
+                'error' => $exception->getMessage(),
+            ]);
             $this->ingestionRepo->recordEvent(
                 $loteId,
                 'acta_xml',
@@ -100,7 +107,11 @@ final class ImportActaXmlUseCase
                 'error_adaptacion',
                 'xml_import_failed',
                 ['root' => $rootName, 'bytes' => strlen($rawXml)],
-                ['message' => $exception->getMessage()],
+                PdoBatchEventStore::sanitizeUnexpectedErrorDetails(
+                    $exception,
+                    'xml_import_failed',
+                    'Error interno al procesar o reconciliar el acta XML.',
+                ),
             );
             $this->ingestionRepo->finishBatch($loteId, 1, 0, 0, 1, 'fallido');
             throw $exception;

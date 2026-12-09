@@ -66,7 +66,7 @@ Documento de cierre técnico del **Hub de Integración Académica UNEG (Equipo 3
   - `SESSION_COOKIE_SECURE=true` y `SESSION_SECRET` generado aleatoriamente (`openssl rand -hex 32`).
   - Claves fuertes únicas para `DB_PASSWORD`, `DB_ROOT_PASSWORD` y tokens de fuentes externas (`SOURCE_*_TOKEN`).
   - Perfil de almacenamiento (`ARCHIVE_DEFAULT_DRIVER=local_mount` con volumen persistente `bd2_archive_data` montado en `/mnt/acervo-archivos` fuera de `public/`, o variables `ARCHIVE_S3_*` / `ARCHIVE_REMOTE_HTTP_*` si se usa driver remoto).
-- [ ] **Rotar contraseñas de usuarios semilla** (`admin@uneg.local`, `operador@uneg.local`, `consulta@uneg.local`) tras el primer arranque en producción (los hashes de `001_seed_uneg.sql` son exclusivamente para dev/test).
+- [ ] Provisionar el usuario administrador inicial en producción con `php /var/www/html/backend/bin/bootstrap_admin.php` usando `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (≥ 12 caracteres) y `BOOTSTRAP_ADMIN_NAME` en `.env` (los usuarios semilla de `database/seeds/002_seed_dev_users.sql` son exclusivos para dev/test y no se cargan en `deploy/docker-compose.yml`).
 - [ ] **Respaldo previo obligatorio único y verificado con SHA-256** de MySQL (`bd2_mysql_data`) y acervo (`bd2_archive_data`) siguiendo el procedimiento de [`deploy/README.md`](../deploy/README.md#2-crear-el-%C3%BAnico-respaldo-previo) (conservado intacto ante fallo para rollback).
 
 ### Fase B — Construcción Docker Compose, Red `proxy` y Verificación Caddy TLS

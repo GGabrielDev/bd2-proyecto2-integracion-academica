@@ -8,6 +8,8 @@ use App\Application\Adapters\ExtLmsJsonAdapter;
 use App\Application\Adapters\ExtLmsXmlAdapter;
 use App\Application\UseCases\CanonicalDtoHydrator;
 use App\Domain\Exception\AdaptationException;
+use App\Domain\Exception\XmlSecurityException;
+use App\Infrastructure\Persistence\Ingestion\PdoBatchEventStore;
 use Throwable;
 
 /**
@@ -23,33 +25,32 @@ final class LmsSourceSyncHandler
     }
 
     /**
-     * @param array<string, mixed> $fuente
-     * @param array<string, mixed> $config
-     * @param array<string, string> $headers
-     * @param array<string, scalar> $query
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */
-    public function sync(array $fuente, array $config, string $baseUrl, array $headers, array $query, array $options): array
+    public function sync(SourceSyncTarget $target, array $options): array
     {
         $format = strtolower(trim((string) ($options['format'] ?? 'json')));
-        $version = strtolower(trim((string) ($options['version'] ?? ($fuente['version_activa'] ?? 'v2'))));
-        $endpoints = is_array($config['endpoints'] ?? null) ? $config['endpoints'] : [];
+        $version = strtolower(trim((string) ($options['version'] ?? ($target->fuente['version_activa'] ?? 'v2'))));
 
         if ($format === 'xml' || $version === 'xml') {
-            return $this->syncXml($fuente, $endpoints, $baseUrl, $headers, $query);
+            return $this->syncXml($target);
         }
 
         $contractVersion = $version === 'v1' ? 'ext_lms-v1' : 'ext_lms-v2';
         $defaultEndpoint = $version === 'v1' ? '/mock/ext-lms/v1/grades' : '/mock/ext-lms/v2/grades';
         $endpointKey = $version === 'v1' ? 'grades_v1' : 'grades_v2';
-        $endpoint = (string) ($endpoints[$endpointKey] ?? $defaultEndpoint);
 
-        $payload = $this->context->fetchJsonPayload($baseUrl . $endpoint, $headers, $query, $contractVersion);
+        $payload = $this->context->fetchJsonPayload(
+            $target->endpointUrl($endpointKey, $defaultEndpoint),
+            $target->headers,
+            $target->query,
+            $contractVersion,
+        );
         $items = $this->context->extractItemsList($payload, $contractVersion);
 
         $uuidLote = CanonicalDtoHydrator::generateUuidV4();
-        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, (int) $fuente['id'], $contractVersion, count($items));
+        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, $target->fuenteId(), $contractVersion, count($items));
         $this->context->tryArchiveSnapshot($loteId, $uuidLote, 'ext_lms', json_encode($payload, JSON_THROW_ON_ERROR), 'application/json');
 
         $batchItems = [];
@@ -76,13 +77,13 @@ final class LmsSourceSyncHandler
             $contractVersion,
             'calificacion',
             $batchItems,
-            function (array $entry) use ($loteId, $fuente, $contractVersion): string {
+            function (array $entry) use ($loteId, $target, $contractVersion): string {
                 $raw = is_array($entry['raw'] ?? null) ? $entry['raw'] : [];
                 $adapted = $this->jsonAdapter->adapt($raw, $contractVersion);
                 $dto = CanonicalDtoHydrator::toCalificacionDto($adapted->canonicalData);
                 $res = $this->context->ingestionRepo->upsertCalificacion(
                     $loteId,
-                    (int) $fuente['id'],
+                    $target->fuenteId(),
                     'ext_lms',
                     $dto,
                     $raw,
@@ -97,16 +98,15 @@ final class LmsSourceSyncHandler
     }
 
     /**
-     * @param array<string, mixed> $fuente
-     * @param array<string, mixed> $endpoints
-     * @param array<string, string> $headers
-     * @param array<string, scalar> $query
      * @return array<string, mixed>
      */
-    private function syncXml(array $fuente, array $endpoints, string $baseUrl, array $headers, array $query): array
+    private function syncXml(SourceSyncTarget $target): array
     {
-        $endpoint = (string) ($endpoints['actas_xml'] ?? '/mock/ext-lms/v2/actas.xml');
-        $response = $this->context->httpClient->fetch($baseUrl . $endpoint, $headers, $query);
+        $response = $this->context->httpClient->fetch(
+            $target->endpointUrl('actas_xml', '/mock/ext-lms/v2/actas.xml'),
+            $target->headers,
+            $target->query,
+        );
         if ($response->statusCode >= 400) {
             throw AdaptationException::invalidStructure(
                 'ext_lms-v2-xml',
@@ -116,7 +116,7 @@ final class LmsSourceSyncHandler
         }
 
         $uuidLote = CanonicalDtoHydrator::generateUuidV4();
-        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, (int) $fuente['id'], 'ext_lms-v2-xml', 1);
+        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, $target->fuenteId(), 'ext_lms-v2-xml', 1);
         $this->context->tryArchiveSnapshot($loteId, $uuidLote, 'ext_lms', $response->body, 'application/xml');
 
         try {
@@ -126,6 +126,13 @@ final class LmsSourceSyncHandler
                 'lote_uuid' => $uuidLote,
                 'error' => $exception->getMessage(),
             ]);
+            $erroresPayload = ($exception instanceof AdaptationException || $exception instanceof XmlSecurityException)
+                ? ['message' => $exception->getMessage(), 'details' => $exception->getDetails()]
+                : PdoBatchEventStore::sanitizeUnexpectedErrorDetails(
+                    $exception,
+                    'invalid_xml',
+                    'Error interno al adaptar el acta XML externa.',
+                );
             $this->context->ingestionRepo->recordEvent(
                 $loteId,
                 'acta_xml',
@@ -134,7 +141,7 @@ final class LmsSourceSyncHandler
                 'error_adaptacion',
                 $exception instanceof AdaptationException ? $exception->getReasonCode() : 'invalid_xml',
                 ['xml_length' => strlen($response->body)],
-                ['message' => $exception->getMessage()],
+                $erroresPayload,
             );
             $this->context->ingestionRepo->finishBatch($loteId, 1, 0, 0, 1, 'fallido');
 
@@ -172,13 +179,13 @@ final class LmsSourceSyncHandler
             'ext_lms-v2-xml',
             'calificacion',
             $batchItems,
-            function (array $entry) use ($loteId, $fuente): string {
+            function (array $entry) use ($loteId, $target): string {
                 $reg = is_array($entry['raw'] ?? null) ? $entry['raw'] : [];
                 $dto = CanonicalDtoHydrator::toCalificacionDto($reg);
                 $warnings = is_array($entry['warnings'] ?? null) ? $entry['warnings'] : [];
                 $res = $this->context->ingestionRepo->upsertCalificacion(
                     $loteId,
-                    (int) $fuente['id'],
+                    $target->fuenteId(),
                     'ext_lms',
                     $dto,
                     $reg,

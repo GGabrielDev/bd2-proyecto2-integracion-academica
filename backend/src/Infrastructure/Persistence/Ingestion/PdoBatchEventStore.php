@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Ingestion;
 
 use App\Domain\Exception\AdaptationException;
+use App\Domain\Model\EntidadIngesta;
+use App\Domain\Model\EstadoEventoIngesta;
+use App\Domain\Model\EstadoLoteIngesta;
 use App\Infrastructure\Persistence\AbstractPdoRepository;
 use Throwable;
 
@@ -13,33 +16,6 @@ use Throwable;
  */
 final class PdoBatchEventStore extends AbstractPdoRepository
 {
-    /** @var list<string> */
-    private const array ALLOWED_ENTITY_TYPES = [
-        'estudiante',
-        'beneficio_socioeconomico',
-        'asignatura',
-        'periodo',
-        'inscripcion',
-        'calificacion',
-        'acta_xml',
-    ];
-
-    /** @var list<string> */
-    private const array ALLOWED_EVENT_STATES = [
-        'integrado',
-        'advertencia_adaptacion',
-        'error_adaptacion',
-        'dependencia_faltante',
-        'omitido_precedencia',
-    ];
-
-    /** @var list<string> */
-    private const array ALLOWED_BATCH_STATES = [
-        'completado',
-        'completado_con_advertencias',
-        'parcial_con_errores',
-        'fallido',
-    ];
 
     /**
      * @return array<string, mixed>|null
@@ -112,7 +88,7 @@ final class PdoBatchEventStore extends AbstractPdoRepository
         ?string $estadoLote = null,
     ): string {
         $resolvedState = $estadoLote !== null
-            ? $this->assertInWhitelist($estadoLote, self::ALLOWED_BATCH_STATES, 'estado_lote')
+            ? $this->assertInWhitelist($estadoLote, EstadoLoteIngesta::values(), 'estado_lote')
             : $this->resolveBatchState($totalRecibidos, $totalIntegrados, $totalAdvertencias, $totalErrores);
 
         $this->prepareAndExecute(
@@ -169,8 +145,8 @@ final class PdoBatchEventStore extends AbstractPdoRepository
         array $payloadRaw,
         ?array $errores = null,
     ): int {
-        $this->assertInWhitelist($entidadTipo, self::ALLOWED_ENTITY_TYPES, 'entidad_tipo');
-        $this->assertInWhitelist($estado, self::ALLOWED_EVENT_STATES, 'estado');
+        $this->assertInWhitelist($entidadTipo, EntidadIngesta::values(), 'entidad_tipo');
+        $this->assertInWhitelist($estado, EstadoEventoIngesta::values(), 'estado');
 
         $rawJson = $this->encodeJsonObject($payloadRaw);
         $checksum = hash('sha256', $rawJson);
@@ -212,7 +188,7 @@ final class PdoBatchEventStore extends AbstractPdoRepository
         iterable $items,
         callable $itemProcessor,
     ): array {
-        $this->assertInWhitelist($entidadTipo, self::ALLOWED_ENTITY_TYPES, 'entidad_tipo');
+        $this->assertInWhitelist($entidadTipo, EntidadIngesta::values(), 'entidad_tipo');
 
         $totalRecibidos = 0;
         $totalIntegrados = 0;
@@ -249,6 +225,7 @@ final class PdoBatchEventStore extends AbstractPdoRepository
                 );
             } catch (Throwable $exception) {
                 $totalErrores++;
+                error_log(sprintf('[uneg-ingesta] unexpected_item_error (%s|%s): %s', $entidadTipo, $claveNatural, $exception->getMessage()));
                 $this->recordEvent(
                     loteId: $loteId,
                     entidadTipo: $entidadTipo,
@@ -257,7 +234,11 @@ final class PdoBatchEventStore extends AbstractPdoRepository
                     estado: 'error_adaptacion',
                     motivoError: 'unexpected_item_error',
                     payloadRaw: $rawPayload,
-                    errores: ['message' => $exception->getMessage()],
+                    errores: self::sanitizeUnexpectedErrorDetails(
+                        $exception,
+                        'unexpected_item_error',
+                        'Error interno al procesar el registro durante la reconciliación.',
+                    ),
                 );
             }
         }
@@ -331,5 +312,67 @@ final class PdoBatchEventStore extends AbstractPdoRepository
         }
 
         return 'completado';
+    }
+
+    /**
+     * Records a Source-of-Truth precedence rejection event and corresponding audit entry in one transaction.
+     *
+     * @param array<string, mixed> $rawPayload
+     * @param array<string, mixed> $attemptedFields
+     * @param array<string, mixed> $errores
+     */
+    public function recordPrecedenceConflict(
+        int $loteId,
+        string $entidadTipo,
+        string $claveNatural,
+        string $versionContrato,
+        string $sourceCode,
+        string $auditEntity,
+        array $rawPayload,
+        array $attemptedFields,
+        array $errores = [],
+    ): int {
+        return $this->runInTransaction(function () use (
+            $loteId,
+            $entidadTipo,
+            $claveNatural,
+            $versionContrato,
+            $sourceCode,
+            $auditEntity,
+            $rawPayload,
+            $attemptedFields,
+            $errores,
+        ): int {
+            $eventoId = $this->recordEvent(
+                loteId: $loteId,
+                entidadTipo: $entidadTipo,
+                claveNatural: $claveNatural,
+                versionContrato: $versionContrato,
+                estado: 'omitido_precedencia',
+                motivoError: 'source_of_truth_conflict',
+                payloadRaw: $rawPayload,
+                errores: $errores !== [] ? $errores : ['source' => $sourceCode],
+            );
+            $this->recordPrecedenceConflictAudit($sourceCode, $auditEntity, $claveNatural, $attemptedFields);
+
+            return $eventoId;
+        });
+    }
+
+    /**
+     * Builds a sanitized error payload for ingesta_eventos.errores_json without leaking SQL or server paths.
+     *
+     * @return array{reason: string, message: string, exception_class: string}
+     */
+    public static function sanitizeUnexpectedErrorDetails(
+        Throwable $exception,
+        string $reasonCode,
+        string $safeMessage,
+    ): array {
+        return [
+            'reason' => $reasonCode,
+            'message' => $safeMessage,
+            'exception_class' => $exception::class,
+        ];
     }
 }

@@ -19,6 +19,7 @@ use App\Domain\Model\SedeUneg;
 use App\Domain\Model\TipoAlumno;
 use App\Domain\Model\TipoResultado;
 use App\Domain\Model\TipoUnidadCurricular;
+use Psr\Log\LoggerInterface;
 
 /**
  * Shared internal helper converting adapted canonical payloads into typed UNEG Domain DTOs.
@@ -43,6 +44,46 @@ final class CanonicalDtoHydrator
         'taller_desarrollo_humano' => TipoUnidadCurricular::TALLER_DESARROLLO_HUMANO->value,
         'research_project' => TipoUnidadCurricular::PROYECTO_INVESTIGACION->value,
         'proyecto_investigacion' => TipoUnidadCurricular::PROYECTO_INVESTIGACION->value,
+    ];
+
+    /** @var list<string> */
+    private const array PERIODO_KNOWN_KEYS = [
+        'source_version',
+        'term_code',
+        'codigo',
+        'term_name',
+        'nombre',
+        'term_kind',
+        'tipo_lapso',
+        'starts_on',
+        'fecha_inicio',
+        'ends_on',
+        'fecha_fin',
+        'is_active',
+        'activo',
+        'ext',
+    ];
+
+    /** @var list<string> */
+    private const array ASIGNATURA_KNOWN_KEYS = [
+        'source_version',
+        'course_code',
+        'codigo',
+        'title',
+        'nombre',
+        'description',
+        'descripcion',
+        'unit_category',
+        'tipo_unidad',
+        'credit_units',
+        'creditos',
+        'knowledge_area',
+        'area_conocimiento',
+        'department',
+        'departamento',
+        'active',
+        'activa',
+        'ext',
     ];
 
     /**
@@ -201,6 +242,56 @@ final class CanonicalDtoHydrator
                 ? $canonical['detalle_evaluacion_json']
                 : [],
         );
+    }
+
+    /**
+     * @param array<string, mixed> $rawTerm
+     * @return list<string>
+     */
+    public static function extractPeriodoWarnings(array $rawTerm, ?LoggerInterface $logger = null): array
+    {
+        return self::extractUnknownKeyWarnings($rawTerm, self::PERIODO_KNOWN_KEYS, 'ext_registro-v1 (periodo)', $logger);
+    }
+
+    /**
+     * @param array<string, mixed> $rawCourse
+     * @return list<string>
+     */
+    public static function extractAsignaturaWarnings(array $rawCourse, ?LoggerInterface $logger = null): array
+    {
+        return self::extractUnknownKeyWarnings($rawCourse, self::ASIGNATURA_KNOWN_KEYS, 'ext_registro-v1 (asignatura)', $logger);
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param list<string> $knownKeys
+     * @return list<string>
+     */
+    private static function extractUnknownKeyWarnings(
+        array $raw,
+        array $knownKeys,
+        string $sourceLabel,
+        ?LoggerInterface $logger,
+    ): array {
+        $warnings = [];
+        foreach (array_keys($raw) as $key) {
+            $stringKey = (string) $key;
+            if (!in_array($stringKey, $knownKeys, true)) {
+                $message = sprintf(
+                    "advertencia_adaptacion [%s]: Atributo opcional desconocido '%s' no mapeado al modelo relacional.",
+                    $sourceLabel,
+                    $stringKey
+                );
+                $warnings[] = $message;
+                $logger?->warning($message, [
+                    'source' => $sourceLabel,
+                    'event' => 'advertencia_adaptacion',
+                    'key' => $stringKey,
+                ]);
+            }
+        }
+
+        return $warnings;
     }
 
     public static function generateUuidV4(): string

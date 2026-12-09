@@ -14,6 +14,7 @@ use App\Application\UseCases\Sync\BienestarSourceSyncHandler;
 use App\Application\UseCases\Sync\LmsSourceSyncHandler;
 use App\Application\UseCases\Sync\RegistroSourceSyncHandler;
 use App\Application\UseCases\Sync\SourceSyncContext;
+use App\Application\UseCases\Sync\SourceSyncTarget;
 use App\Domain\Contract\ArchiveStorageInterface;
 use App\Domain\Contract\SourceHttpClientInterface;
 use App\Domain\Exception\AdaptationException;
@@ -89,15 +90,19 @@ final class SyncSourceUseCase
         }
 
         $config = $this->context->decodeJsonObject((string) ($fuente['config_json'] ?? '{}'));
-        $baseUrl = $this->context->resolveBaseUrl($config);
-        $headers = $this->context->resolveAuthHeaders($config);
-        $query = $this->buildQueryFlags($options);
+        $target = new SourceSyncTarget(
+            fuente: $fuente,
+            config: $config,
+            baseUrl: $this->context->resolveBaseUrl($config),
+            headers: $this->context->resolveAuthHeaders($config),
+            query: $this->buildQueryFlags($options),
+        );
 
         return match ($fuenteEnum) {
-            FuenteExterna::EXT_ADMISION => $this->admisionHandler->sync($fuente, $config, $baseUrl, $headers, $query),
-            FuenteExterna::EXT_BIENESTAR => $this->bienestarHandler->sync($fuente, $config, $baseUrl, $headers, $query),
-            FuenteExterna::EXT_REGISTRO => $this->registroHandler->sync($fuente, $config, $baseUrl, $headers, $query),
-            FuenteExterna::EXT_LMS => $this->lmsHandler->sync($fuente, $config, $baseUrl, $headers, $query, $options),
+            FuenteExterna::EXT_ADMISION => $this->admisionHandler->sync($target),
+            FuenteExterna::EXT_BIENESTAR => $this->bienestarHandler->sync($target),
+            FuenteExterna::EXT_REGISTRO => $this->registroHandler->sync($target),
+            FuenteExterna::EXT_LMS => $this->lmsHandler->sync($target, $options),
         };
     }
 

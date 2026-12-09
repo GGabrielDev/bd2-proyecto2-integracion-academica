@@ -42,6 +42,7 @@ final class ExtBienestarAdapter extends AbstractExternalAdapter
         'excellence_scholarship' => 'beca_excelencia',
         'integral_assistantship' => 'ayudantia_formacion_integral',
         'basic_prof_assistantship' => 'ayudantia_basica_profesional',
+        'work_study_assistant' => 'ayudantia_basica_profesional',
         'sports_assistantship' => 'ayudantia_deportiva',
         'cultural_assistantship' => 'ayudantia_cultural',
         'teaching_assistant' => 'preparador',

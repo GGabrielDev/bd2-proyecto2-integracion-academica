@@ -10,6 +10,7 @@ use App\Application\Adapters\ExtLmsJsonAdapter;
 use App\Application\Adapters\ExtRegistroAdapter;
 use App\Domain\Exception\AdaptationException;
 use App\Domain\Model\FuenteExterna;
+use App\Infrastructure\Persistence\Ingestion\PdoBatchEventStore;
 use App\Infrastructure\Persistence\PdoIngestionRepository;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -160,6 +161,12 @@ final class ProcessWebhookUseCase
                 array_merge($exception->getDetails(), ['lote_uuid' => $uuidLote, 'estado_lote' => 'fallido']),
             );
         } catch (Throwable $exception) {
+            $this->logger->error('Error inesperado en webhook de ingesta.', [
+                'source' => $sourceCode,
+                'lote_uuid' => $uuidLote,
+                'exception_class' => $exception::class,
+                'error' => $exception->getMessage(),
+            ]);
             $this->ingestionRepo->recordEvent(
                 $loteId,
                 $entidadTipo,
@@ -168,7 +175,11 @@ final class ProcessWebhookUseCase
                 'error_adaptacion',
                 'unexpected_error',
                 $payload,
-                ['message' => $exception->getMessage()],
+                PdoBatchEventStore::sanitizeUnexpectedErrorDetails(
+                    $exception,
+                    'unexpected_error',
+                    'Error interno al procesar el webhook.',
+                ),
             );
             $this->ingestionRepo->finishBatch($loteId, 1, 0, 0, 1, 'fallido');
 

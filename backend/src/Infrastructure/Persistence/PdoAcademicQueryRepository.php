@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence;
 
+use App\Domain\Model\EntidadIngesta;
+use App\Domain\Model\EstadoEventoIngesta;
 use App\Domain\Model\EstatusCace;
 use App\Domain\Model\SedeUneg;
 use App\Domain\Model\TipoUnidadCurricular;
@@ -57,26 +59,6 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
         'inicial',
         'procesos',
         'integrador',
-    ];
-
-    /** @var list<string> */
-    private const array ALLOWED_EVENT_STATES = [
-        'integrado',
-        'advertencia_adaptacion',
-        'error_adaptacion',
-        'dependencia_faltante',
-        'omitido_precedencia',
-    ];
-
-    /** @var list<string> */
-    private const array ALLOWED_ENTITY_TYPES = [
-        'estudiante',
-        'beneficio_socioeconomico',
-        'asignatura',
-        'periodo',
-        'inscripcion',
-        'calificacion',
-        'acta_xml',
     ];
 
     private ?string $lastQuerySql = null;
@@ -515,7 +497,7 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
         }
 
         if ($estado !== null && $estado !== '') {
-            $this->assertInWhitelist($estado, self::ALLOWED_EVENT_STATES, 'estado');
+            $this->assertInWhitelist($estado, EstadoEventoIngesta::values(), 'estado');
             $clauses[] = 'ie.estado = :estado';
             $params['estado'] = $estado;
         }
@@ -625,12 +607,12 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
             $params['lote_id'] = $loteId;
         }
         if ($estado !== null && $estado !== '') {
-            $this->assertInWhitelist($estado, self::ALLOWED_EVENT_STATES, 'estado');
+            $this->assertInWhitelist($estado, EstadoEventoIngesta::values(), 'estado');
             $clauses[] = 'ie.estado = :estado';
             $params['estado'] = $estado;
         }
         if ($entidadTipo !== null && $entidadTipo !== '') {
-            $this->assertInWhitelist($entidadTipo, self::ALLOWED_ENTITY_TYPES, 'entidad_tipo');
+            $this->assertInWhitelist($entidadTipo, EntidadIngesta::values(), 'entidad_tipo');
             $clauses[] = 'ie.entidad_tipo = :entidad_tipo';
             $params['entidad_tipo'] = $entidadTipo;
         }

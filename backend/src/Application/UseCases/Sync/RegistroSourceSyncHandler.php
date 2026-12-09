@@ -19,18 +19,13 @@ final class RegistroSourceSyncHandler
     }
 
     /**
-     * @param array<string, mixed> $fuente
-     * @param array<string, mixed> $config
-     * @param array<string, string> $headers
-     * @param array<string, scalar> $query
      * @return array<string, mixed>
      */
-    public function sync(array $fuente, array $config, string $baseUrl, array $headers, array $query): array
+    public function sync(SourceSyncTarget $target): array
     {
-        $endpoints = is_array($config['endpoints'] ?? null) ? $config['endpoints'] : [];
-        $termsPayload = $this->context->fetchJsonPayload($baseUrl . (string) ($endpoints['terms'] ?? '/mock/ext-registro/v1/terms'), $headers, $query, 'ext_registro-v1');
-        $coursesPayload = $this->context->fetchJsonPayload($baseUrl . (string) ($endpoints['courses'] ?? '/mock/ext-registro/v1/courses'), $headers, $query, 'ext_registro-v1');
-        $enrollmentsPayload = $this->context->fetchJsonPayload($baseUrl . (string) ($endpoints['enrollments'] ?? '/mock/ext-registro/v1/enrollments'), $headers, $query, 'ext_registro-v1');
+        $termsPayload = $this->context->fetchJsonPayload($target->endpointUrl('terms', '/mock/ext-registro/v1/terms'), $target->headers, $target->query, 'ext_registro-v1');
+        $coursesPayload = $this->context->fetchJsonPayload($target->endpointUrl('courses', '/mock/ext-registro/v1/courses'), $target->headers, $target->query, 'ext_registro-v1');
+        $enrollmentsPayload = $this->context->fetchJsonPayload($target->endpointUrl('enrollments', '/mock/ext-registro/v1/enrollments'), $target->headers, $target->query, 'ext_registro-v1');
 
         $batchItems = $this->buildBatchItems(
             $this->context->extractItemsList($termsPayload, 'ext_registro-v1'),
@@ -39,7 +34,7 @@ final class RegistroSourceSyncHandler
         );
 
         $uuidLote = CanonicalDtoHydrator::generateUuidV4();
-        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, (int) $fuente['id'], 'ext_registro-v1', count($batchItems));
+        $loteId = $this->context->ingestionRepo->beginBatch($uuidLote, $target->fuenteId(), 'ext_registro-v1', count($batchItems));
         $snapshotPayload = json_encode([
             'terms' => $termsPayload,
             'courses' => $coursesPayload,
@@ -52,25 +47,31 @@ final class RegistroSourceSyncHandler
             'ext_registro-v1',
             'inscripcion',
             $batchItems,
-            function (array $entry) use ($loteId, $fuente): string {
+            function (array $entry) use ($loteId, $target): string {
                 $raw = is_array($entry['raw'] ?? null) ? $entry['raw'] : [];
                 $kind = (string) ($entry['kind'] ?? 'inscripcion');
 
                 if ($kind === 'periodo') {
+                    $warnings = CanonicalDtoHydrator::extractPeriodoWarnings($raw, $this->context->logger);
+
                     return $this->context->ingestionRepo->upsertPeriodoAcademico(
                         $loteId,
                         'ext_registro',
                         CanonicalDtoHydrator::toPeriodoDto($raw),
                         $raw,
+                        $warnings,
                     )['status'];
                 }
 
                 if ($kind === 'asignatura') {
+                    $warnings = CanonicalDtoHydrator::extractAsignaturaWarnings($raw, $this->context->logger);
+
                     return $this->context->ingestionRepo->upsertAsignatura(
                         $loteId,
                         'ext_registro',
                         CanonicalDtoHydrator::toAsignaturaDto($raw),
                         $raw,
+                        $warnings,
                     )['status'];
                 }
 
@@ -83,7 +84,7 @@ final class RegistroSourceSyncHandler
 
                 return $this->context->ingestionRepo->upsertInscripcion(
                     $loteId,
-                    (int) $fuente['id'],
+                    $target->fuenteId(),
                     'ext_registro',
                     $dto,
                     $raw,

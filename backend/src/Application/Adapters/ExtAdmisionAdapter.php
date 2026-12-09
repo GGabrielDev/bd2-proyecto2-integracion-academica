@@ -54,6 +54,7 @@ final class ExtAdmisionAdapter extends AbstractExternalAdapter
     private const array CAMPUS_MAP = [
         'POZ' => SedeUneg::PUERTO_ORDAZ->value,
         'BOL' => SedeUneg::CIUDAD_BOLIVAR->value,
+        'CBL' => SedeUneg::CIUDAD_BOLIVAR->value,
         'GUA' => SedeUneg::GUASIPATI->value,
         'CAL' => SedeUneg::EL_CALLAO->value,
     ];
@@ -79,6 +80,7 @@ final class ExtAdmisionAdapter extends AbstractExternalAdapter
         'inactive' => EstatusCace::INACTIVO->value,
         'not_enrolled' => EstatusCace::NO_INSCRITO->value,
         'conditional' => EstatusCace::REGIMEN_CONDICIONAL->value,
+        'conditional_probation' => EstatusCace::REGIMEN_CONDICIONAL->value,
         'temp_withdrawal' => EstatusCace::RETIRO_TEMPORAL->value,
         'temp_suspension' => EstatusCace::SUSPENSION_TEMPORAL->value,
         'definitive_withdrawal' => EstatusCace::RETIRO_DEFINITIVO->value,

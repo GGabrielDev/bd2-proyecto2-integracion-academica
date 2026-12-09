@@ -275,7 +275,11 @@ final class PdoIngestionRepository extends AbstractPdoRepository
                     estado_academico = new_est.estado_academico,
                     perfil_json = CASE
                         WHEN JSON_EXTRACT(estudiantes.perfil_json, '$.beneficio_socioeconomico') IS NOT NULL
-                         AND JSON_EXTRACT(new_est.perfil_json, '$.beneficio_socioeconomico') IS NULL
+                         AND JSON_TYPE(JSON_EXTRACT(estudiantes.perfil_json, '$.beneficio_socioeconomico')) <> 'NULL'
+                         AND (
+                             JSON_EXTRACT(new_est.perfil_json, '$.beneficio_socioeconomico') IS NULL
+                             OR JSON_TYPE(JSON_EXTRACT(new_est.perfil_json, '$.beneficio_socioeconomico')) = 'NULL'
+                         )
                         THEN JSON_SET(new_est.perfil_json, '$.beneficio_socioeconomico', JSON_EXTRACT(estudiantes.perfil_json, '$.beneficio_socioeconomico'))
                         ELSE new_est.perfil_json
                     END,
@@ -412,18 +416,21 @@ final class PdoIngestionRepository extends AbstractPdoRepository
         string $versionContrato = 'ext_registro-v1',
     ): array {
         if (!$this->sourceOfTruthPolicy->isAuthoritativeFor($sourceCode, SourceOfTruthPolicy::DOMAIN_PERIODOS)) {
-            $eventoId = $this->recordEvent(
-                $loteId,
-                'periodo',
-                $dto->codigo,
-                $versionContrato,
-                'omitido_precedencia',
-                'source_of_truth_conflict',
-                $rawPayload,
-                ['source' => $sourceCode]
-            );
+            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $versionContrato, $rawPayload): array {
+                $eventoId = $this->recordEvent(
+                    $loteId,
+                    'periodo',
+                    $dto->codigo,
+                    $versionContrato,
+                    'omitido_precedencia',
+                    'source_of_truth_conflict',
+                    $rawPayload,
+                    ['source' => $sourceCode]
+                );
+                $this->recordPrecedenceConflictAudit($sourceCode, 'periodos_academicos', $dto->codigo, $dto->toArray());
 
-            return ['status' => 'omitido_precedencia', 'periodo_id' => null, 'evento_id' => $eventoId];
+                return ['status' => 'omitido_precedencia', 'periodo_id' => null, 'evento_id' => $eventoId];
+            });
         }
 
         return $this->runInTransaction(function () use ($loteId, $dto, $rawPayload, $warnings, $versionContrato): array {
@@ -477,18 +484,21 @@ final class PdoIngestionRepository extends AbstractPdoRepository
         string $versionContrato = 'ext_registro-v1',
     ): array {
         if (!$this->sourceOfTruthPolicy->isAuthoritativeFor($sourceCode, SourceOfTruthPolicy::DOMAIN_ASIGNATURAS)) {
-            $eventoId = $this->recordEvent(
-                $loteId,
-                'asignatura',
-                $dto->codigo,
-                $versionContrato,
-                'omitido_precedencia',
-                'source_of_truth_conflict',
-                $rawPayload,
-                ['source' => $sourceCode]
-            );
+            return $this->runInTransaction(function () use ($loteId, $sourceCode, $dto, $versionContrato, $rawPayload): array {
+                $eventoId = $this->recordEvent(
+                    $loteId,
+                    'asignatura',
+                    $dto->codigo,
+                    $versionContrato,
+                    'omitido_precedencia',
+                    'source_of_truth_conflict',
+                    $rawPayload,
+                    ['source' => $sourceCode]
+                );
+                $this->recordPrecedenceConflictAudit($sourceCode, 'asignaturas', $dto->codigo, $dto->toArray());
 
-            return ['status' => 'omitido_precedencia', 'asignatura_id' => null, 'evento_id' => $eventoId];
+                return ['status' => 'omitido_precedencia', 'asignatura_id' => null, 'evento_id' => $eventoId];
+            });
         }
 
         return $this->runInTransaction(function () use ($loteId, $dto, $rawPayload, $warnings, $versionContrato): array {
@@ -764,9 +774,6 @@ final class PdoIngestionRepository extends AbstractPdoRepository
             );
 
             $alertas = $detalleNormalizado['alertas_reglamentarias'] ?? [];
-            if (is_array($alertas) && $alertas !== []) {
-                $this->recordRegulatoryAlertAudit($naturalKey, $alertas);
-            }
 
             $existingStmt = $this->prepareAndExecute(
                 'SELECT id, nota_definitiva, tipo_resultado, detalle_evaluacion_json, version_actual
@@ -779,6 +786,10 @@ final class PdoIngestionRepository extends AbstractPdoRepository
             $existing = $existingStmt->fetch();
 
             if (!is_array($existing)) {
+                if (is_array($alertas) && $alertas !== []) {
+                    $this->recordRegulatoryAlertAudit($naturalKey, $alertas);
+                }
+
                 $this->prepareAndExecute(
                     'INSERT INTO calificaciones (
                         inscripcion_id, nota_definitiva, nota_porcentual, tipo_resultado,
@@ -829,6 +840,10 @@ final class PdoIngestionRepository extends AbstractPdoRepository
                     'history_recorded' => false,
                     'evento_id' => $eventoId,
                 ];
+            }
+
+            if (is_array($alertas) && $alertas !== []) {
+                $this->recordRegulatoryAlertAudit($naturalKey, $alertas);
             }
 
             $nextVersion = $currentVersion + 1;
@@ -922,7 +937,7 @@ final class PdoIngestionRepository extends AbstractPdoRepository
 
                 match ($itemState) {
                     'integrado' => $totalIntegrados++,
-                    'advertencia_adaptacion' => $totalAdvertencias++,
+                    'advertencia_adaptacion', 'omitido_precedencia' => $totalAdvertencias++,
                     default => $totalErrores++,
                 };
             } catch (AdaptationException $exception) {

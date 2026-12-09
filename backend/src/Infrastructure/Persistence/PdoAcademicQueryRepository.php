@@ -96,10 +96,16 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
     ): ?array {
         $orderBy = $this->resolveMappedWhitelist($sortBy, self::KARDEX_SORT_WHITELIST, 'sortBy');
         $params = ['cedula' => $cedula];
-        $periodoClause = '';
+        $joinSql = 'LEFT JOIN inscripciones i ON i.estudiante_id = e.id
+            LEFT JOIN asignaturas a ON a.id = i.asignatura_id
+            LEFT JOIN periodos_academicos p ON p.id = i.periodo_id';
 
         if ($periodoCodigo !== null && $periodoCodigo !== '') {
-            $periodoClause = ' AND p.codigo = :periodo_codigo';
+            $joinSql = 'LEFT JOIN (
+                inscripciones i
+                INNER JOIN asignaturas a ON a.id = i.asignatura_id
+                INNER JOIN periodos_academicos p ON p.id = i.periodo_id AND p.codigo = :periodo_codigo
+            ) ON i.estudiante_id = e.id';
             $params['periodo_codigo'] = $periodoCodigo;
         }
 
@@ -122,13 +128,11 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
                     2
                 ) AS indice_academico_art34
             FROM estudiantes e
-            LEFT JOIN inscripciones i ON i.estudiante_id = e.id
-            LEFT JOIN asignaturas a ON a.id = i.asignatura_id
-            LEFT JOIN periodos_academicos p ON p.id = i.periodo_id
+            %s
             LEFT JOIN calificaciones c ON c.inscripcion_id = i.id
-            WHERE e.cedula = :cedula%s
+            WHERE e.cedula = :cedula
             ORDER BY %s",
-            $periodoClause,
+            $joinSql,
             $orderBy
         );
 
@@ -155,19 +159,24 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
         $registros = [];
         $creditosCursados = 0;
         $creditosAprobados = 0;
+        $unidadesCursadas = 0;
+        $unidadesAprobadas = 0;
 
         foreach ($rows as $row) {
             if ($row['asignatura_codigo'] === null) {
                 continue;
             }
+            $unidadesCursadas++;
             $creditos = (int) $row['creditos'];
             if ($row['nota_definitiva'] !== null && $creditos > 0) {
                 $creditosCursados += $creditos;
                 if ($row['estado_aprobacion'] === 'aprobado') {
                     $creditosAprobados += $creditos;
+                    $unidadesAprobadas++;
                 }
             } elseif ($row['tipo_resultado'] === 'A' && $row['estado_aprobacion'] === 'aprobado') {
                 $creditosAprobados += $creditos;
+                $unidadesAprobadas++;
             }
 
             $registros[] = [
@@ -207,6 +216,8 @@ final class PdoAcademicQueryRepository extends AbstractPdoRepository
                 'total_creditos_cursados' => $creditosCursados,
                 'total_creditos_aprobados' => $creditosAprobados,
                 'total_asignaturas' => count($registros),
+                'unidades_cursadas' => $unidadesCursadas,
+                'unidades_aprobadas' => $unidadesAprobadas,
             ],
         ];
     }

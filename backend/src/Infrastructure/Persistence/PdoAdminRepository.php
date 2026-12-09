@@ -576,5 +576,11 @@ final class PdoAdminRepository extends AbstractPdoRepository
                 sprintf('Prohibido almacenar rutas absolutas del sistema operativo en %s ("%s").', $field, $value)
             );
         }
+
+        if (preg_match('#://[^/@\s]+:[^/@\s]+@#', $value) === 1) {
+            throw new InvalidArgumentException(
+                sprintf('Prohibido almacenar credenciales embebidas en URI para %s.', $field)
+            );
+        }
     }
 }

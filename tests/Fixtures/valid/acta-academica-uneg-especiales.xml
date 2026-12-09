@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actaAcademica xmlns="https://uneg-academico.local/ns/acta/1.0"
+               lapso="2026-I"
+               sede="Ciudad Bolívar"
+               fuenteOrigen="acta_xml"
+               schemaVersion="1.0">
+  <unidadCurricular codigo="DHU-0001" tipo="taller_desarrollo_humano">
+    <nombre>Taller de Ecología y Medio Ambiente</nombre>
+    <creditos>0</creditos>
+    <departamento>Humanidades y Educación</departamento>
+  </unidadCurricular>
+  <calificaciones>
+    <calificacion cedula="V-28456789">
+      <tipoResultado>A</tipoResultado>
+      <porcentajeAsistencia>90.00</porcentajeAsistencia>
+      <estadoAprobacion>aprobado</estadoAprobacion>
+      <modalidad>presencial</modalidad>
+      <competencias>
+        <competencia>conciencia-ambiental</competencia>
+      </competencias>
+      <evaluaciones>
+        <evaluacion momento="integrador" instrumento="co_evaluacion" tipo="taller" ponderacion="0.25">
+          <titulo>Jornada Ecológica Comunitaria</titulo>
+          <notaPorcentaje>90.00</notaPorcentaje>
+        </evaluacion>
+      </evaluaciones>
+    </calificacion>
+    <calificacion cedula="V-30111222">
+      <tipoResultado>OB</tipoResultado>
+      <notaPorcentual>42.00</notaPorcentual>
+      <porcentajeAsistencia>82.00</porcentajeAsistencia>
+      <estadoAprobacion>observacion_ob</estadoAprobacion>
+      <modalidad>tutorial</modalidad>
+      <competencias>
+        <competencia>conciencia-ambiental</competencia>
+      </competencias>
+      <evaluaciones>
+        <evaluacion momento="procesos" instrumento="hetero_evaluacion" tipo="taller" ponderacion="0.25">
+          <titulo>Informe de Campo</titulo>
+          <notaPorcentaje>42.00</notaPorcentaje>
+        </evaluacion>
+      </evaluaciones>
+    </calificacion>
+    <calificacion cedula="E-19555444">
+      <tipoResultado>NP</tipoResultado>
+      <porcentajeAsistencia>40.00</porcentajeAsistencia>
+      <estadoAprobacion>no_presento</estadoAprobacion>
+      <modalidad>distancia</modalidad>
+      <competencias>
+        <competencia>conciencia-ambiental</competencia>
+      </competencias>
+      <evaluaciones>
+        <evaluacion momento="integrador" instrumento="hetero_evaluacion" tipo="actividad_integradora" ponderacion="0.25">
+          <titulo>Presentación Final</titulo>
+          <notaPorcentaje>0.00</notaPorcentaje>
+        </evaluacion>
+      </evaluaciones>
+      <alertasReglamentarias>
+        <alerta>Asistencia inferior al mínimo reglamentario de 75% en pregrado.</alerta>
+      </alertasReglamentarias>
+    </calificacion>
+  </calificaciones>
+</actaAcademica>

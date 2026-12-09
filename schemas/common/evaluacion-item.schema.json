@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/common/evaluacion-item.schema.json",
+  "title": "Ítem Normalizado de Evaluación UNEG",
+  "description": "Actividad evaluativa normalizada según el Reglamento de Evaluación del Desempeño Estudiantil UNEG.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "momento",
+    "instrumento",
+    "tipo",
+    "titulo",
+    "nota_porcentaje"
+  ],
+  "properties": {
+    "momento": {
+      "type": "string",
+      "enum": ["inicial", "procesos", "integrador"]
+    },
+    "instrumento": {
+      "type": "string",
+      "enum": ["auto_evaluacion", "co_evaluacion", "hetero_evaluacion"]
+    },
+    "tipo": {
+      "type": "string",
+      "enum": ["parcial", "laboratorio", "proyecto", "taller", "actividad_integradora", "extraordinaria"]
+    },
+    "titulo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "nota_porcentaje": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "ponderacion": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

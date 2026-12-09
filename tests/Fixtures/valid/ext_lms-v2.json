@@ -1,0 +1,22 @@
+{
+  "source_version": "ext_lms-v2",
+  "learner": { "dni": "V-28456789" },
+  "course": { "code": "INF-4214", "term": "2026-I" },
+  "summary": {
+    "grade_scale": "0-20",
+    "final_score": 15.7,
+    "result_kind": "numeric",
+    "attendance": 92.5,
+    "modality": "in_person"
+  },
+  "skills": ["modelado-json", "sql-avanzado"],
+  "rubric": {
+    "items": [
+      { "stage": "inicial", "method": "auto_evaluacion", "type": "taller", "title": "Diagnóstico Relacional", "score_pct": 80, "weight": 0.15 },
+      { "stage": "procesos", "method": "hetero_evaluacion", "type": "parcial", "title": "Parcial SQL/JSON", "score_pct": 75, "weight": 0.25 },
+      { "stage": "procesos", "method": "co_evaluacion", "type": "laboratorio", "title": "Laboratorio MySQL 8.4", "score_pct": 82, "weight": 0.25 },
+      { "stage": "integrador", "method": "hetero_evaluacion", "type": "actividad_integradora", "title": "Proyecto Integrador", "score_pct": 78, "weight": 0.35 }
+    ]
+  },
+  "proctoring_score": 99
+}

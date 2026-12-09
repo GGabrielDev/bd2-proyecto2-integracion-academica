@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uneg-academico.local/schemas/sources/ext-bienestar-v1.schema.json",
+  "title": "Contrato Referencial Externo ext_bienestar-v1",
+  "description": "Esquema diagnóstico referencial para el fondo de bienestar estudiantil externo. No bloquea adaptaciones válidas.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "source_version",
+    "citizen_id",
+    "grant_category",
+    "term_code",
+    "coverage_pct",
+    "weekly_hours",
+    "social_service_done"
+  ],
+  "properties": {
+    "source_version": {
+      "type": "string",
+      "const": "ext_bienestar-v1"
+    },
+    "citizen_id": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 20
+    },
+    "grant_category": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+    },
+    "term_code": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 20
+    },
+    "coverage_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "weekly_hours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40
+    },
+    "social_service_done": {
+      "type": "boolean"
+    },
+    "external_ref": {
+      "type": "string",
+      "maxLength": 80
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "raw_values": [
+    "=CMD('calc')",
+    "=1+1",
+    "+SUM(A1:A2)",
+    "-2+3",
+    "@SUM(1+1)*cmd|' /C calc'!A0",
+    "\t=1+1",
+    "\r=HYPERLINK(\"http://evil.example\",\"click\")"
+  ],
+  "expected_neutralized_prefix": "'"
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actaAcademica xmlns="https://uneg-academico.local/ns/acta/1.0"
+               lapso="2026-I"
+               sede="Puerto Ordaz"
+               fuenteOrigen="ext_lms-v2"
+               schemaVersion="1.0">
+  <unidadCurricular codigo="INF-4214" tipo="regular">
+    <nombre>Bases de Datos II</nombre>
+    <creditos>4</creditos>
+    <departamento>Ciencia y Tecnología</departamento>
+  </unidadCurricular>
+  <calificaciones>
+    <calificacion cedula="V-28456789">
+      <tipoResultado>ZZ</tipoResultado>
+      <estadoAprobacion>aprobado</estadoAprobacion>
+      <modalidad>presencial</modalidad>
+      <competencias>
+        <competencia>sql-avanzado</competencia>
+      </competencias>
+      <evaluaciones>
+        <evaluacion momento="procesos" instrumento="hetero_evaluacion" tipo="parcial" ponderacion="0.25">
+          <titulo>Parcial SQL</titulo>
+          <notaPorcentaje>78.50</notaPorcentaje>
+        </evaluacion>
+      </evaluaciones>
+    </calificacion>
+  </calificaciones>
+</actaAcademica>

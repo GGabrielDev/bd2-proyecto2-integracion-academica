@@ -1,0 +1,18 @@
+{
+  "source_version": "ext_admision-v1",
+  "student_dni": "V-28456789",
+  "first_name": "María Gabriela",
+  "last_name": "Rondón Salazar",
+  "institutional_email": "mg.rondon@uneg.edu.ve",
+  "campus_code": "POZ",
+  "program_name": "Ingeniería en Informática",
+  "study_level": "undergraduate_eng",
+  "student_type": "regular",
+  "cohort_year": 2024,
+  "academic_status": "enrolled_active",
+  "emergency_contact": {
+    "name": "Luis Rondón",
+    "relationship": "Padre",
+    "phone": "+58-414-8523410"
+  }
+}

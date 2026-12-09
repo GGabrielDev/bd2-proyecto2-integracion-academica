@@ -15,8 +15,7 @@ return static function (array $containerOverrides = []): App {
     $containerFactory = require __DIR__ . '/container.php';
     $container = $containerFactory($containerOverrides);
 
-    AppFactory::setContainer($container);
-    $app = AppFactory::create();
+    $app = AppFactory::create(container: $container);
 
     $app->addBodyParsingMiddleware();
     $app->addRoutingMiddleware();

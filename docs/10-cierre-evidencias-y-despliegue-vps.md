@@ -139,7 +139,7 @@ Si algún Smoke Test post-deploy falla o se detecta una regresión en `main`:
 | **Commit `main` / Tag Desplegado** | `________________` |
 | **Dominio Público HTTPS (Caddy TLS)** | `https://________________` *(Certificado Let's Encrypt: Válido / Emisor: ______)* |
 | **Driver de Acervo Activo (`ARCHIVE_DEFAULT_DRIVER`)** | `local_mount (/mnt/acervo-archivos)` / `s3_compatible` / `remote_http` |
-| **Archivo de Respaldo Previo MySQL (`mysqldump`)** | `/var/backups/uneg-hub/pre_deploy_________.sql` *(Tamaño: _____ MB / SHA-256: ____________)* |
+| **Respaldo Previo Único (MySQL + Acervo)** | `/home/gabogg/backups/bd2/current/mysql.sql.gz` + `archive-data.tar.gz` + `manifest.txt` *(Tamaño: _____ MB / SHA-256: ____________)* |
 | **Nivel 1 — PHPUnit Unitarias (`--testsuite Unit`)** | `178 / 178` *(ejecutado localmente; revalidar en `api_test`: ___ / ___)* |
 | **Nivel 2 — PHPUnit Integración MySQL 8.4 + `EXPLAIN`** | `___ / 55` *(Duración: ___ s)* |
 | **Nivel 3 — Smoke Tests (`tests/Smoke/run_smoke.php`)** | `___ / 10` *(Duración total: ___ s < 30s)* |

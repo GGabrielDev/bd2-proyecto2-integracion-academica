@@ -12,7 +12,8 @@ Este runbook define el despliegue productivo manual y asistido del integrador ac
 - El servicio web interno escucha en `80` y no publica puertos propios al host.
 - MySQL 8.4 solo pertenece a la red interna del Compose; no se publica `3306`.
 - El driver de archivos inicial es `local_mount`, montado en el contenedor como `/mnt/acervo-archivos` mediante un volumen persistente separado.
-- El despliegue se realiza manualmente desde `main`, después de revisión y checks locales/PR.
+- **Sin despliegues de previsualización (*staging*) por rama en el VPS (Q3):** no se habilitan despliegues *preview*/*staging* por rama en el VPS; las ramas de desarrollo/PR se validan localmente con `deploy/docker-compose.test.yml`.
+- Todo despliegue al VPS se realiza manualmente desde `main`, después de revisión y checks aprobados.
 - No se usará GitHub Actions para transportar secretos ni ejecutar el despliegue.
 - Antes de cada actualización se crea un único respaldo vigente de MySQL y del volumen de archivos.
 - El respaldo se conserva si la actualización falla. Después de una actualización exitosa puede reemplazarse por el respaldo previo a la siguiente actualización.
@@ -165,7 +166,7 @@ Las migraciones deben ejecutarse después de verificar el respaldo y antes de co
 
 ### 5. Ejecutar smoke tests
 
-Como mínimo (también automatizado vía `php tests/Smoke/run_smoke.php` dentro del contenedor `api` o desde host PHP 8.4):
+Como mínimo (también automatizado vía `php tests/Smoke/run_smoke.php` desde un host con PHP 8.4 o desde un contenedor de pruebas con `tests/` montado, como `api_test` en `deploy/docker-compose.test.yml`; el contenedor productivo `api` solo empaqueta `backend/` y `schemas/`):
 
 ```text
 GET /                                         -> 200 (SPA React)
@@ -195,18 +196,18 @@ Si el smoke test falla:
 
 El respaldo previo no se reemplaza mientras la actualización esté en estado fallido.
 
-## Protección de `main`
+## Protección de `main` (Q4)
 
-La configuración de GitHub se administra manualmente:
+La configuración de GitHub se administra manualmente sobre `main` (alineada con [`docs/09-flujo-ramas-y-despliegue.md`](../docs/09-flujo-ramas-y-despliegue.md)):
 
-- PR obligatorio antes de fusionar a `main`;
-- al menos una aprobación;
-- checks del proyecto exitosos;
-- sin push directo ordinario a `main`;
+- Pull Request obligatorio antes de fusionar a `main` (`required_approving_review_count: 1`, `dismiss_stale_reviews: true`);
+- resolución de conversaciones e historial lineal (`required_linear_history: true`);
+- sin push directo ordinario, sin force-push y sin eliminación de la rama;
+- actualmente no existen workflows en `.github/workflows/` (`required_status_checks: null` hasta habilitar los checks objetivo `phpunit-unit`, `phpunit-integration-mysql` y `frontend-build` definidos en `docs/09-flujo-ramas-y-despliegue.md`);
 - sin secretos de producción en GitHub;
-- despliegue posterior manual y asistido por SSH.
+- despliegue posterior manual y asistido por SSH desde `main`.
 
-GitHub Actions no forma parte de este diseño de despliegue.
+GitHub Actions no transporta secretos ni forma parte de este diseño de despliegue al VPS.
 
 ## Criterios de cierre operativo
 

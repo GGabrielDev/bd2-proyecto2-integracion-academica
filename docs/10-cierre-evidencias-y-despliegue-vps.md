@@ -56,52 +56,39 @@ Documento de cierre técnico del **Hub de Integración Académica UNEG (Equipo 3
 
 ### Fase A — Pre-Despliegue, Secretos `.env` y Respaldo MySQL 8.4
 
+> Referencia operativa detallada y ADR de decisiones VPS (Issue #6): [`deploy/README.md`](../deploy/README.md) y [`docs/adr/0001-despliegue-vps-bd2.md`](adr/0001-despliegue-vps-bd2.md).
+
 - [ ] Confirmar repositorio limpio en `main` (`git checkout main && git pull --ff-only origin main`) y registrar SHA del commit desplegado.
-- [ ] Verificar `.env` productivo en el VPS (nunca versionado en Git; permisos `chmod 600 .env`):
+- [ ] Verificar `.env` productivo en el VPS (`/home/gabogg/docker/bd2/.env`, plantilla [`deploy/.env.example`](../deploy/.env.example); nunca versionado en Git; permisos `chmod 600 .env`):
   - `APP_ENV=production` y `APP_DEBUG=false`.
-  - `CADDY_SITE_ADDRESS=<dominio-publico-vps>` (ej. `hub-uneg.tu-dominio.edu.ve`) y `APP_URL=https://<dominio-publico-vps>`.
+  - `APP_DOMAIN=<dominio-publico-vps>` (ej. `bd2.gaboggamer.online`) y `APP_PUBLIC_BASE_URL=https://<dominio-publico-vps>`.
+  - `EXTERNAL_API_BASE_URL=http://web`.
   - `SESSION_COOKIE_SECURE=true` y `SESSION_SECRET` generado aleatoriamente (`openssl rand -hex 32`).
   - Claves fuertes únicas para `DB_PASSWORD`, `DB_ROOT_PASSWORD` y tokens de fuentes externas (`SOURCE_*_TOKEN`).
-  - Perfil de almacenamiento (`ARCHIVE_DEFAULT_DRIVER=local_mount` con `ARCHIVE_HOST_PATH=/mnt/acervo-archivos` fuera de `public/`, o variables `ARCHIVE_S3_*` / `ARCHIVE_REMOTE_HTTP_*` si se usa driver remoto).
+  - Perfil de almacenamiento (`ARCHIVE_DEFAULT_DRIVER=local_mount` con volumen persistente `bd2_archive_data` montado en `/mnt/acervo-archivos` fuera de `public/`, o variables `ARCHIVE_S3_*` / `ARCHIVE_REMOTE_HTTP_*` si se usa driver remoto).
 - [ ] **Rotar contraseñas de usuarios semilla** (`admin@uneg.local`, `operador@uneg.local`, `consulta@uneg.local`) tras el primer arranque en producción (los hashes de `001_seed_uneg.sql` son exclusivamente para dev/test).
-- [ ] **Respaldo previo obligatorio de MySQL 8.4** (si existe base previa en `mysql_data`):
-  ```bash
-  mkdir -p /var/backups/uneg-hub
-  docker compose --env-file .env -f deploy/docker-compose.yml exec -T db \
-    mysqldump --single-transaction --routines --triggers -uroot -p"${DB_ROOT_PASSWORD}" integracion_academica \
-    > "/var/backups/uneg-hub/pre_deploy_$(date +%Y%m%d_%H%M%S).sql"
-  ls -lh /var/backups/uneg-hub/
-  ```
-- [ ] Preparar directorio del Acervo local en el host VPS (fuera de `public/`):
-  ```bash
-  sudo mkdir -p /mnt/acervo-archivos
-  sudo chown -R 33:33 /mnt/acervo-archivos   # UID/GID 33 = www-data en php:8.4-fpm-bookworm
-  sudo chmod 0775 /mnt/acervo-archivos
-  ```
+- [ ] **Respaldo previo obligatorio único y verificado con SHA-256** de MySQL (`bd2_mysql_data`) y acervo (`bd2_archive_data`) siguiendo el procedimiento de [`deploy/README.md`](../deploy/README.md#2-crear-el-%C3%BAnico-respaldo-previo) (conservado intacto ante fallo para rollback).
 
-### Fase B — Compilación Frontend, Arranque Docker Compose y Verificación Caddy TLS
+### Fase B — Construcción Docker Compose, Red `proxy` y Verificación Caddy TLS
 
-- [ ] Compilar SPA React/TS (`frontend/dist`) con verificación estricta de tipos y ausencia de `dangerouslySetInnerHTML`:
+- [ ] Confirmar que la red externa `proxy` existe y que el Caddy central del VPS incluye el bloque de [`deploy/caddy/Caddyfile`](../deploy/caddy/Caddyfile) apuntando a `bd2-web:80`.
+- [ ] Construir y levantar el stack productivo (`deploy/web/Dockerfile` compila la SPA React/TS dentro de la imagen `bd2-web`, y `deploy/php/Dockerfile` empaqueta `backend/` + `schemas/` en `bd2-api`):
   ```bash
-  cd frontend
-  npm ci
-  npm run build
-  cd ..
+  export PROJECT_DIR=/home/gabogg/Proyects/bd2-proyecto2-integracion-academica
+  export DEPLOY_DIR=/home/gabogg/docker/bd2
+  docker compose --env-file "$DEPLOY_DIR/.env" -f "$PROJECT_DIR/deploy/docker-compose.yml" config --quiet
+  docker compose --env-file "$DEPLOY_DIR/.env" -f "$PROJECT_DIR/deploy/docker-compose.yml" up -d --build
+  docker compose --env-file "$DEPLOY_DIR/.env" -f "$PROJECT_DIR/deploy/docker-compose.yml" ps
   ```
-- [ ] Verificar dependencias PHP en `backend/` y construir/levantar el stack productivo:
-  ```bash
-  docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
-  docker compose --env-file .env -f deploy/docker-compose.yml ps
-  ```
-- [ ] Verificar que **MySQL (`3306`) NO está expuesto** al exterior ni al host:
+- [ ] Verificar que **MySQL (`3306`) NO está expuesto** al exterior ni al host y que `web` no publica puertos directos:
   ```bash
   ss -tulpn | grep -E ':(80|443|3306|8081)\b'
   ```
 - [ ] Verificar emisión automática de certificado **TLS Let's Encrypt en Caddy** y cabeceras de seguridad:
   ```bash
-  curl -sSI "https://${CADDY_SITE_ADDRESS}/api/v1/health"
+  curl -sSI "https://${APP_DOMAIN}/api/v1/health"
   ```
-  - Confirmar HTTP `200`, certificado TLS válido emitido para `${CADDY_SITE_ADDRESS}`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, ausencia de cabecera `Server`, y cuerpo JSON `{"status":"ok","checks":{"api":{"status":"ok"},"database":{"status":"ok"},"storage":{"status":"ok"}}}`.
+  - Confirmar HTTP `200`, certificado TLS válido emitido para `${APP_DOMAIN}`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, ausencia de versión de servidor expuesta, y cuerpo JSON `{"status":"ok","checks":{"api":{"status":"ok"},"database":{"status":"ok"},"storage":{"status":"ok"}}}`.
 
 ### Fase C — Ejecución Post-Deploy de los 4 Niveles de Prueba
 
@@ -116,7 +103,7 @@ Documento de cierre técnico del **Hub de Integración Académica UNEG (Equipo 3
   ```
 - [ ] **Nivel 3 (Smoke Tests Post-Deploy, ≥ 8 checks en `< 30s`)** contra el dominio HTTPS del VPS:
   ```bash
-  export SMOKE_BASE_URL="https://${CADDY_SITE_ADDRESS}"
+  export SMOKE_BASE_URL="https://${APP_DOMAIN}"
   export SMOKE_AUTH_EMAIL="operador@uneg.local"
   export SMOKE_AUTH_PASSWORD="<clave-operador-del-entorno>"
   php tests/Smoke/run_smoke.php
@@ -138,11 +125,7 @@ Documento de cierre técnico del **Hub de Integración Académica UNEG (Equipo 3
 Si algún Smoke Test post-deploy falla o se detecta una regresión en `main`:
 1. **Prohibido** usar `git push --force` sobre `main`.
 2. Crear rama `fix/gh-revert-<sha>` desde `main`, ejecutar `git revert <commit_sha>` y fusionar vía PR urgente.
-3. Si hubo mutación de esquema o datos, restaurar el respaldo MySQL tomado en la Fase A:
-   ```bash
-   docker compose --env-file .env -f deploy/docker-compose.yml exec -T db \
-     mysql -uroot -p"${DB_ROOT_PASSWORD}" integracion_academica < /var/backups/uneg-hub/pre_deploy_<timestamp>.sql
-   ```
+3. Si hubo mutación de esquema o datos, restaurar tras confirmación humana explícita el respaldo MySQL (`mysql.sql.gz`) y acervo (`archive-data.tar.gz`) desde `/home/gabogg/backups/bd2/current` conforme a [`deploy/README.md`](../deploy/README.md#fallo-y-rollback).
 
 ---
 

@@ -15,12 +15,22 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
 COPY deploy/php/conf.d/uneg-security.ini /usr/local/etc/php/conf.d/uneg-security.ini
-COPY deploy/php/health.php /var/www/health/health.php
-
-RUN mkdir -p /mnt/acervo-archivos /var/www/html \
-    && chown -R www-data:www-data /mnt/acervo-archivos /var/www/health \
-    && chmod 0775 /mnt/acervo-archivos
 
 WORKDIR /var/www/html
+
+COPY backend/composer.json backend/composer.lock /var/www/html/backend/
+RUN composer install \
+    --working-dir=/var/www/html/backend \
+    --no-dev \
+    --prefer-dist \
+    --no-interaction \
+    --no-progress \
+    --optimize-autoloader
+
+COPY backend /var/www/html/backend
+COPY schemas /var/www/html/schemas
+
+RUN mkdir -p /mnt/acervo-archivos \
+    && chown -R www-data:www-data /mnt/acervo-archivos /var/www/html/backend \
+    && chmod 0775 /mnt/acervo-archivos

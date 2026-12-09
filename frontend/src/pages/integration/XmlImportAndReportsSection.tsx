@@ -19,7 +19,7 @@ const SAMPLE_UNEG_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <actaAcademica xmlns="https://uneg-academico.local/ns/acta/1.0"
                lapso="2026-I"
                sede="Puerto Ordaz"
-               fuenteOrigen="hub-uneg-v1"
+               fuenteOrigen="hub_uneg-v1"
                schemaVersion="1.0">
   <unidadCurricular codigo="INF-4214" tipo="regular">
     <nombre>Bases de Datos II</nombre>

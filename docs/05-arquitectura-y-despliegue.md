@@ -40,9 +40,9 @@ bd2-proyecto2-integracion-academica/
 │   ├── Smoke/                           # Nivel 3 (Scripts HTTP/CLI <30s)
 │   └── Acceptance/                      # Nivel 4 (Aceptación API + Playwright flujos críticos)
 └── deploy/
-    ├── docker-compose.yml               # Producción / Staging (Caddy + PHP 8.4-FPM + MySQL 8.4 + volumen /mnt/acervo-archivos)
+    ├── docker-compose.yml               # Producción: web interno + PHP 8.4-FPM + MySQL 8.4 + volumen /mnt/acervo-archivos
     ├── docker-compose.test.yml          # Entorno efímero de pruebas (MySQL 8.4 + API)
-    ├── caddy/Caddyfile                  # Reverse proxy TLS automático + SPA estática
+    ├── caddy/Caddyfile                  # Bloque para el Caddy central del VPS
     └── php/Dockerfile
 ```
 
@@ -125,12 +125,14 @@ sequenceDiagram
 
 ## 5. Topología de Despliegue en Docker Compose y VPS
 
-> **Nota de entorno local vs. VPS:** El desarrollo/ejecución de contenedores (`PHP 8.4-FPM` + `MySQL 8.4 LTS` + `Caddy`) corre sobre **Docker Compose** (local con Docker Desktop o directamente en el VPS Linux), evitando inconsistencias con versiones locales de PHP CLI sin extensiones.
+> **Nota de entorno local vs. VPS:** El desarrollo/ejecución de contenedores (`PHP 8.4-FPM` + `MySQL 8.4 LTS` + un servidor web interno) corre sobre **Docker Compose** (local con Docker Desktop o directamente en el VPS Linux), evitando inconsistencias con versiones locales de PHP CLI sin extensiones.
 
-1. **`proxy` (Caddy 2)**: TLS automático Let's Encrypt sobre el dominio del VPS, sirve la SPA React compilada (`frontend/dist`) y enruta `/api/v1/*` y `/mock/*` hacia PHP-FPM.
-2. **`api` (PHP 8.4-FPM)**: Ejecuta Slim 4 + `schemas/` + `MockSources`, con extensiones `pdo_mysql`, `dom`, `libxml`, `fileinfo`, `json`, `mbstring` y volumen externo montado en `/mnt/acervo-archivos` para `local_mount`.
-3. **`db` (MySQL 8.4 LTS)**: Red interna Docker sin exposición pública del puerto `3306`, volumen persistente InnoDB (`mysql_data`).
+1. **Caddy central del VPS**: el Caddy ya existente termina TLS para el dominio elegido, sirve el host público y enruta `bd2.gaboggamer.online` a `bd2-web:80` por la red Docker externa `proxy`. El stack BD2 no levanta un segundo Caddy ni publica puertos propios al host.
+2. **`web` (Nginx interno)**: sirve la SPA React compilada y deriva `/api/v1/*` y `/mock/*` a PHP-FPM por la red interna del stack.
+3. **`api` (PHP 8.4-FPM)**: ejecuta Slim 4 + `schemas/` + `MockSources`, con extensiones `pdo_mysql`, `dom`, `libxml`, `fileinfo`, `json`, `mbstring` y volumen persistente montado en `/mnt/acervo-archivos` para `local_mount`.
+4. **`db` (MySQL 8.4 LTS)**: permanece en una red Docker interna sin exposición pública del puerto `3306` y con volumen persistente InnoDB.
 
 ### Estrategia de Respaldos
-- **MySQL 8.4**: respaldo diario consistente (`mysqldump --single-transaction --routines --triggers`) cifrado fuera del VPS (sin secretos en tablas).
-- **Almacenamiento desacoplado**: sincronización incremental independiente (`rsync` / `rclone`), verificable con `checksum_sha256` guardado en `ingesta_lotes` y `reportes_archivados`.
+- **Antes de cada actualización**: un respaldo consistente de MySQL (`mysqldump --single-transaction --routines --triggers`) y un archivo del volumen de archivos, ambos verificados con SHA-256.
+- El único respaldo vigente se conserva si la actualización falla y se reemplaza antes del siguiente cambio exitoso.
+- **Almacenamiento desacoplado**: la integridad de archivos se verifica con `checksum_sha256` guardado en `ingesta_lotes` y `reportes_archivados`.

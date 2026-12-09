@@ -70,7 +70,7 @@ final class ExportActaUseCase
 
         $acta = [
             'schema_version' => '1.0',
-            'fuente_origen' => 'hub-uneg-v1',
+            'fuente_origen' => 'hub_uneg-v1',
             'lapso' => (string) $first['periodo_codigo'],
             'sede' => (string) $first['sede'],
             'asignatura' => [

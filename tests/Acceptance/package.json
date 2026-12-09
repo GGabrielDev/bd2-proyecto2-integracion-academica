@@ -1,0 +1,18 @@
+{
+  "name": "uneg-integracion-academica-acceptance",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Suite de Aceptación y E2E Playwright + API (Nivel 4) sobre Docker Compose completo",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.7.3"
+  }
+}

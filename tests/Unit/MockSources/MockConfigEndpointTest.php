@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MockSources;
 
+use App\Http\Security\AuthUser;
+use App\Http\Security\Role;
+use App\Http\Security\SessionCookieManager;
 use App\MockSources\MockConfigStore;
 use DI\Container;
 use PHPUnit\Framework\TestCase;
@@ -20,12 +23,15 @@ use Slim\Psr7\Factory\StreamFactory;
 
 final class MockConfigEndpointTest extends TestCase
 {
+    private const string TEST_SECRET = 'mock-config-unit-test-secret-32chars!';
     private string $tempConfigFile;
+    private SessionCookieManager $cookieManager;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->tempConfigFile = sys_get_temp_dir() . '/uneg_mock_config_test_' . bin2hex(random_bytes(6)) . '.json';
+        $this->cookieManager = new SessionCookieManager(self::TEST_SECRET);
     }
 
     protected function tearDown(): void
@@ -68,6 +74,7 @@ final class MockConfigEndpointTest extends TestCase
 
         $request = (new ServerRequestFactory())
             ->createServerRequest('POST', '/api/v1/mock/config')
+            ->withCookieParams($this->operadorCookies())
             ->withHeader('Content-Type', 'application/json')
             ->withBody($body);
 
@@ -92,6 +99,7 @@ final class MockConfigEndpointTest extends TestCase
 
         $request = (new ServerRequestFactory())
             ->createServerRequest('POST', '/api/v1/mock/config')
+            ->withCookieParams($this->operadorCookies())
             ->withHeader('Content-Type', 'application/json')
             ->withBody($body);
 
@@ -113,6 +121,7 @@ final class MockConfigEndpointTest extends TestCase
         $body = (new StreamFactory())->createStream('{invalid-json');
         $request = (new ServerRequestFactory())
             ->createServerRequest('POST', '/api/v1/mock/config')
+            ->withCookieParams($this->operadorCookies())
             ->withHeader('Content-Type', 'application/json')
             ->withBody($body);
 
@@ -152,7 +161,7 @@ final class MockConfigEndpointTest extends TestCase
         $app = $factory([
             LoggerInterface::class => new NullLogger(),
             MockConfigStore::class => new MockConfigStore($this->tempConfigFile),
-            'middleware.rbac.operador_integracion' => $rbacStub,
+            'guard.rbac.operador_integracion' => $rbacStub,
         ]);
 
         $deniedRequest = (new ServerRequestFactory())
@@ -182,8 +191,21 @@ final class MockConfigEndpointTest extends TestCase
         $app = $factory([
             LoggerInterface::class => new NullLogger(),
             MockConfigStore::class => new MockConfigStore($this->tempConfigFile),
+            SessionCookieManager::class => $this->cookieManager,
         ]);
 
         return $app;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function operadorCookies(): array
+    {
+        $token = $this->cookieManager->createToken(
+            new AuthUser(1, 'Operador Mock', 'operador@uneg.local', Role::OPERADOR_INTEGRACION)
+        );
+
+        return [SessionCookieManager::DEFAULT_COOKIE_NAME => $token];
     }
 }

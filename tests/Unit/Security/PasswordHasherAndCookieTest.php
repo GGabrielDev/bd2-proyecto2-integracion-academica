@@ -110,4 +110,21 @@ final class PasswordHasherAndCookieTest extends TestCase
         $now += 61;
         self::assertNull($manager->parseUserFromCookieValue($token));
     }
+
+    public function testSessionCookieCanDisableSecureFlagForNonTlsTesting(): void
+    {
+        $manager = new SessionCookieManager(
+            secret: 'test-signing-secret-32-bytes-minimum!',
+            secureCookie: false,
+        );
+        $user = new AuthUser(2, 'Consulta', 'c@uneg.edu.ve', Role::CONSULTA);
+
+        $issued = $manager->issueCookieHeader($user, 600);
+        self::assertStringContainsString('HttpOnly', $issued);
+        self::assertStringContainsString('SameSite=Lax', $issued);
+        self::assertStringNotContainsString('; Secure', $issued);
+
+        $cleared = $manager->clearCookieHeader();
+        self::assertStringNotContainsString('; Secure', $cleared);
+    }
 }

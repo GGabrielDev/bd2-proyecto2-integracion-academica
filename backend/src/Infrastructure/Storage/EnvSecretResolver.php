@@ -85,16 +85,21 @@ final class EnvSecretResolver
      * @param array<string, mixed> $config
      * @throws StorageException
      */
-    public function validateConfig(array $config, string $driver): void
+    public function validateConfig(array $config, string $driver, bool $allowRelativeHttpPaths = false): void
     {
         foreach ($config as $rawKey => $value) {
             $key = strtolower(trim((string) $rawKey));
 
-            if (in_array($key, self::FORBIDDEN_PLAINTEXT_KEYS, true)) {
-                throw StorageException::invalidConfiguration(
-                    $driver,
-                    sprintf('La clave "%s" no está permitida en config_json; utilice una referencia "*_env".', $key),
-                );
+            if (in_array($key, self::FORBIDDEN_PLAINTEXT_KEYS, true)
+                || (!$allowRelativeHttpPaths && str_ends_with($key, '_url'))
+                || (!str_ends_with($key, '_env') && preg_match('/(?:secret|token|password|passwd|pwd|api_key|access_key|private_key|secret_key)/i', $key) === 1)
+            ) {
+                if (!in_array($key, ['endpoints', 'endpoint_base'], true)) {
+                    throw StorageException::invalidConfiguration(
+                        $driver,
+                        sprintf('La clave "%s" no está permitida en config_json; utilice una referencia "*_env".', $key),
+                    );
+                }
             }
 
             if (str_ends_with($key, '_env')) {
@@ -108,12 +113,12 @@ final class EnvSecretResolver
             }
 
             if (is_array($value)) {
-                $this->validateConfig($value, $driver);
+                $this->validateConfig($value, $driver, $allowRelativeHttpPaths);
                 continue;
             }
 
             if (is_string($value)) {
-                $this->assertSafeNonEnvStringValue($value, $key, $driver);
+                $this->assertSafeLogicalValue($value, $key, $driver, $allowRelativeHttpPaths);
             }
         }
     }
@@ -189,14 +194,18 @@ final class EnvSecretResolver
      *
      * @throws StorageException
      */
-    public function assertSafeLogicalValue(string $value, string $key, string $driver): void
+    public function assertSafeLogicalValue(string $value, string $key, string $driver, bool $allowRelativeHttpPaths = false): void
     {
         $trimmed = trim($value);
         if ($trimmed === '') {
             return;
         }
 
-        if ($this->looksLikeAbsoluteOsPath($trimmed) || $this->hasEmbeddedCredentials($trimmed)) {
+        $isForbiddenPath = $allowRelativeHttpPaths
+            ? $this->looksLikeRigidOsFilesystemPath($trimmed)
+            : $this->looksLikeAbsoluteOsPath($trimmed);
+
+        if ($isForbiddenPath || $this->hasEmbeddedCredentials($trimmed)) {
             throw StorageException::invalidConfiguration(
                 $driver,
                 sprintf('El valor de "%s" contiene una ruta rígida del SO o credenciales embebidas prohibidas.', $key),
@@ -204,16 +213,16 @@ final class EnvSecretResolver
         }
     }
 
-    private function assertSafeNonEnvStringValue(string $value, string $key, string $driver): void
-    {
-        $this->assertSafeLogicalValue($value, $key, $driver);
-    }
-
     private function looksLikeAbsoluteOsPath(string $value): bool
     {
         return str_starts_with($value, '/')
+            || $this->looksLikeRigidOsFilesystemPath($value);
+    }
+
+    private function looksLikeRigidOsFilesystemPath(string $value): bool
+    {
+        return preg_match('#^(?:/(?:var|mnt|etc|home|root|srv|tmp|usr)/|[A-Za-z]:[\\\\/])#', $value) === 1
             || str_starts_with($value, '\\')
-            || preg_match('/^[A-Za-z]:[\\\\\/]/', $value) === 1
             || str_starts_with(strtolower($value), 'file://');
     }
 

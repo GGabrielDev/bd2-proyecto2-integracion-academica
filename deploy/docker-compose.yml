@@ -63,6 +63,7 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
       AUTH_MAX_LOGIN_ATTEMPTS: ${AUTH_MAX_LOGIN_ATTEMPTS:-5}
       AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-300}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
     volumes:
       - bd2_archive_data:/mnt/acervo-archivos
     networks:
@@ -84,21 +85,6 @@ services:
       proxy:
         aliases:
           - bd2-web
-
-  adminer:
-    image: adminer:4
-    profiles: ["tools"]
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      ADMINER_DEFAULT_SERVER: db
-    ports:
-      - "127.0.0.1:${ADMINER_PORT:-8081}:8080"
-    networks:
-      - db_internal
-      - app_network
 
 networks:
   db_internal:

@@ -27,6 +27,7 @@ final class SessionCookieManager
         private readonly string $cookieName = self::DEFAULT_COOKIE_NAME,
         private readonly int $defaultTtlSeconds = self::DEFAULT_TTL_SECONDS,
         ?callable $clock = null,
+        private readonly bool $secureCookie = true,
     ) {
         if (strlen($secret) < 16) {
             throw new InvalidArgumentException('El secreto de firma de sesión debe tener al menos 16 caracteres.');
@@ -65,18 +66,20 @@ final class SessionCookieManager
         $token = $this->createToken($user, $ttl);
 
         return sprintf(
-            '%s=%s; Path=/; Max-Age=%d; HttpOnly; Secure; SameSite=Lax',
+            '%s=%s; Path=/; Max-Age=%d; HttpOnly%s; SameSite=Lax',
             $this->cookieName,
             $token,
-            $ttl
+            $ttl,
+            $this->secureCookie ? '; Secure' : ''
         );
     }
 
     public function clearCookieHeader(): string
     {
         return sprintf(
-            '%s=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
-            $this->cookieName
+            '%s=; Path=/; Max-Age=0; HttpOnly%s; SameSite=Lax',
+            $this->cookieName,
+            $this->secureCookie ? '; Secure' : ''
         );
     }
 

@@ -7,6 +7,7 @@ namespace Tests\Integration\Http;
 use App\Domain\Contract\ArchiveStorageInterface;
 use App\Domain\Contract\SourceHttpClientInterface;
 use App\Http\Security\InMemoryLoginRateLimiter;
+use App\Http\Security\LoginRateLimiterInterface;
 use App\Http\Security\PasswordHasher;
 use App\Http\Security\SessionCookieManager;
 use App\Infrastructure\Http\HttpSourceClient;
@@ -125,7 +126,7 @@ abstract class SlimMysqlIntegrationTestCase extends MysqlIntegrationTestCase
             SourceHttpClientInterface::class => $httpSourceClient,
             MockConfigStore::class => new MockConfigStore($this->tempMockConfigFile),
             SessionCookieManager::class => new SessionCookieManager($this->sessionSecret, self::TEST_COOKIE_NAME),
-            InMemoryLoginRateLimiter::class => new InMemoryLoginRateLimiter(3, 120),
+            LoginRateLimiterInterface::class => new InMemoryLoginRateLimiter(3, 120),
         ]);
 
         $appRef = $app;

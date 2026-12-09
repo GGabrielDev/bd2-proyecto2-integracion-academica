@@ -12,6 +12,7 @@ use App\Http\Middleware\AuthMiddleware;
 use App\Http\Middleware\LoginRateLimitMiddleware;
 use App\Http\Middleware\RbacMiddleware;
 use App\Http\Security\AuthUser;
+use App\Http\Security\FileLoginRateLimiter;
 use App\Http\Security\InMemoryLoginRateLimiter;
 use App\Http\Security\Role;
 use App\Http\Security\SessionCookieManager;
@@ -225,6 +226,74 @@ final class AuthRbacRateLimitMiddlewareTest extends TestCase
             ->withParsedBody(['email' => 'user@uneg.edu.ve', 'password' => 'correct-password']);
         $okRes = $app->handle($okReq);
         self::assertSame(200, $okRes->getStatusCode());
+    }
+
+    public function testFileLoginRateLimiterPersistsAcrossInstancesAndIgnoresUntrustedForwardedFor(): void
+    {
+        $dir = sys_get_temp_dir() . '/uneg_ratelimit_test_' . bin2hex(random_bytes(6));
+        $now = 1_700_000_000;
+
+        try {
+            $limiterA = new FileLoginRateLimiter($dir, maxAttempts: 2, windowSeconds: 60, clock: static function () use (&$now): int {
+                return $now;
+            });
+            $limiterB = new FileLoginRateLimiter($dir, maxAttempts: 2, windowSeconds: 60, clock: static function () use (&$now): int {
+                return $now;
+            });
+
+            $app = $this->createSlimAppWithErrorHandler();
+            $app->post('/api/v1/auth/login', static function (ServerRequestInterface $request, ResponseInterface $response): ResponseInterface {
+                $response->getBody()->write('{"error":true,"status":401}');
+
+                return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+            })->add(new LoginRateLimitMiddleware($limiterB, new ResponseFactory(), ['172.16.0.0/12']));
+
+            // Untrusted direct caller tries to spoof X-Forwarded-For across attempts -> still blocked via REMOTE_ADDR
+            $r1 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '203.0.113.10'])
+                ->withHeader('X-Forwarded-For', '1.1.1.1')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+            $r2 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '203.0.113.10'])
+                ->withHeader('X-Forwarded-For', '2.2.2.2')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+            $r3 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '203.0.113.10'])
+                ->withHeader('X-Forwarded-For', '3.3.3.3')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+
+            self::assertSame(401, $app->handle($r1)->getStatusCode());
+            self::assertSame(401, $app->handle($r2)->getStatusCode());
+            self::assertSame(429, $app->handle($r3)->getStatusCode());
+
+            // Separate limiter instance sees persisted block on the same key
+            self::assertTrue($limiterA->isBlocked('203.0.113.10|user@uneg.edu.ve'));
+
+            // Trusted proxy uses rightmost non-trusted X-Forwarded-For IP (ignores attacker-prepended leftmost IP)
+            $p1 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '172.18.0.5'])
+                ->withHeader('X-Forwarded-For', '9.9.9.9, 198.51.100.7')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+            $p2 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '172.18.0.5'])
+                ->withHeader('X-Forwarded-For', '8.8.8.8, 198.51.100.7')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+            $p3 = (new ServerRequestFactory())
+                ->createServerRequest('POST', '/api/v1/auth/login', ['REMOTE_ADDR' => '172.18.0.5'])
+                ->withHeader('X-Forwarded-For', '7.7.7.7, 198.51.100.7')
+                ->withParsedBody(['email' => 'user@uneg.edu.ve']);
+
+            self::assertSame(401, $app->handle($p1)->getStatusCode());
+            self::assertSame(401, $app->handle($p2)->getStatusCode());
+            self::assertSame(429, $app->handle($p3)->getStatusCode());
+        } finally {
+            if (is_dir($dir)) {
+                foreach (glob($dir . '/*') ?: [] as $file) {
+                    @unlink($file);
+                }
+                @rmdir($dir);
+            }
+        }
     }
 
     public function testKardexHtmlEndpointEnforcesAuthAndReturnsEscapedHtmlWithSecurityHeaders(): void

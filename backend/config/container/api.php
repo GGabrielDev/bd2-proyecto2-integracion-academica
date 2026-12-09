@@ -7,7 +7,6 @@ use App\Application\Adapters\ExtBienestarAdapter;
 use App\Application\Adapters\ExtLmsJsonAdapter;
 use App\Application\Adapters\ExtLmsXmlAdapter;
 use App\Application\Adapters\ExtRegistroAdapter;
-use App\Application\DomainRules\SourceOfTruthPolicy as AppSourceOfTruthPolicy;
 use App\Application\DomainRules\UnegGradeConverter;
 use App\Application\Transformers\CsvFormulaSafeExporter;
 use App\Application\Transformers\JsonXmlActaTransformer;
@@ -20,7 +19,7 @@ use App\Application\UseCases\SyncAllSourcesUseCase;
 use App\Application\UseCases\SyncSourceUseCase;
 use App\Domain\Contract\ArchiveStorageInterface;
 use App\Domain\Contract\SourceHttpClientInterface;
-use App\Domain\Policy\SourceOfTruthPolicy as DomainSourceOfTruthPolicy;
+use App\Domain\Policy\SourceOfTruthPolicy;
 use App\Http\Controllers\AcademicController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
@@ -29,7 +28,8 @@ use App\Http\Controllers\ReportController;
 use App\Http\Middleware\AuthMiddleware;
 use App\Http\Middleware\LoginRateLimitMiddleware;
 use App\Http\Middleware\RbacMiddleware;
-use App\Http\Security\InMemoryLoginRateLimiter;
+use App\Http\Security\FileLoginRateLimiter;
+use App\Http\Security\LoginRateLimiterInterface;
 use App\Http\Security\PasswordHasher;
 use App\Http\Security\Role;
 use App\Http\Security\SessionCookieManager;
@@ -105,25 +105,36 @@ $definitions = [
             throw new RuntimeException('La variable de entorno SESSION_SECRET debe tener al menos 16 caracteres.');
         }
         $cookieName = $readEnv('SESSION_COOKIE_NAME', SessionCookieManager::DEFAULT_COOKIE_NAME);
+        $secureRaw = $readEnv('SESSION_COOKIE_SECURE', 'true');
+        $secureCookie = filter_var($secureRaw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
 
-        return new SessionCookieManager($secret, $cookieName);
+        return new SessionCookieManager($secret, $cookieName, SessionCookieManager::DEFAULT_TTL_SECONDS, null, $secureCookie);
     },
 
-    InMemoryLoginRateLimiter::class => static function () use ($readEnv): InMemoryLoginRateLimiter {
+    LoginRateLimiterInterface::class => static function () use ($readEnv): LoginRateLimiterInterface {
         $max = max(1, (int) $readEnv('AUTH_MAX_LOGIN_ATTEMPTS', '5'));
         $lockout = max(1, (int) $readEnv('AUTH_LOCKOUT_SECONDS', '300'));
+        $storageDir = $readEnv('RATE_LIMIT_STORAGE_DIR', sys_get_temp_dir() . '/uneg_login_ratelimit');
 
-        return new InMemoryLoginRateLimiter($max, $lockout);
+        return new FileLoginRateLimiter($storageDir, $max, $lockout);
     },
 
     AuthMiddleware::class => static fn (ContainerInterface $c): AuthMiddleware => new AuthMiddleware(
         $c->get(SessionCookieManager::class)
     ),
 
-    LoginRateLimitMiddleware::class => static fn (ContainerInterface $c): LoginRateLimitMiddleware => new LoginRateLimitMiddleware(
-        $c->get(InMemoryLoginRateLimiter::class),
-        $c->get(ResponseFactoryInterface::class)
-    ),
+    LoginRateLimitMiddleware::class => static function (ContainerInterface $c) use ($readEnv): LoginRateLimitMiddleware {
+        $trustedRaw = $readEnv('TRUSTED_PROXIES', '');
+        $trustedProxies = $trustedRaw === ''
+            ? []
+            : array_values(array_filter(array_map('trim', explode(',', $trustedRaw)), static fn (string $v): bool => $v !== ''));
+
+        return new LoginRateLimitMiddleware(
+            $c->get(LoginRateLimiterInterface::class),
+            $c->get(ResponseFactoryInterface::class),
+            $trustedProxies
+        );
+    },
 
     'guard.rbac.consulta' => static fn (ContainerInterface $c): MiddlewareInterface => $makeAuthRbacGuard(
         $c,
@@ -146,7 +157,6 @@ $definitions = [
     OpisJsonSchemaValidator::class => static fn (): OpisJsonSchemaValidator => new OpisJsonSchemaValidator(),
     HardenedXmlParser::class => static fn (): HardenedXmlParser => new HardenedXmlParser(),
     UnegGradeConverter::class => static fn (): UnegGradeConverter => new UnegGradeConverter(),
-    AppSourceOfTruthPolicy::class => static fn (): AppSourceOfTruthPolicy => new AppSourceOfTruthPolicy(),
     CsvFormulaSafeExporter::class => static fn (): CsvFormulaSafeExporter => new CsvFormulaSafeExporter(),
     KardexHtmlRenderer::class => static fn (): KardexHtmlRenderer => new KardexHtmlRenderer(),
 
@@ -170,7 +180,7 @@ $definitions = [
 
     PdoIngestionRepository::class => static fn (ContainerInterface $c): PdoIngestionRepository => new PdoIngestionRepository(
         $c->get(PDO::class),
-        $c->get(DomainSourceOfTruthPolicy::class)
+        $c->get(SourceOfTruthPolicy::class)
     ),
 
     PdoAcademicQueryRepository::class => static fn (ContainerInterface $c): PdoAcademicQueryRepository => new PdoAcademicQueryRepository(
@@ -203,7 +213,8 @@ $definitions = [
     ExtLmsXmlAdapter::class => static fn (ContainerInterface $c): ExtLmsXmlAdapter => new ExtLmsXmlAdapter(
         $c->get(OpisJsonSchemaValidator::class),
         $c->get(LoggerInterface::class),
-        $c->get(UnegGradeConverter::class)
+        $c->get(UnegGradeConverter::class),
+        $c->get(HardenedXmlParser::class)
     ),
 
     SyncSourceUseCase::class => static function (ContainerInterface $c): SyncSourceUseCase {
@@ -229,7 +240,7 @@ $definitions = [
 
     SyncAllSourcesUseCase::class => static fn (ContainerInterface $c): SyncAllSourcesUseCase => new SyncAllSourcesUseCase(
         $c->get(SyncSourceUseCase::class),
-        $c->get(AppSourceOfTruthPolicy::class)
+        $c->get(SourceOfTruthPolicy::class)
     ),
 
     ProcessWebhookUseCase::class => static fn (ContainerInterface $c): ProcessWebhookUseCase => new ProcessWebhookUseCase(
@@ -302,11 +313,6 @@ $definitions = [
         $c->get(PasswordHasher::class)
     ),
 ];
-
-// En entornos con BD o sesión configurada (.env / Docker / Integración), protege también POST /api/v1/mock/config.
-if ($readEnv('DB_HOST', '') !== '' || $readEnv('TEST_DB_HOST', '') !== '' || $readEnv('SESSION_SECRET', '') !== '') {
-    $definitions['middleware.rbac.operador_integracion'] = static fn (ContainerInterface $c): MiddlewareInterface => $c->get('guard.rbac.operador_integracion');
-}
 
 // Registra el driver de acervo activo cuando ARCHIVE_DEFAULT_DRIVER o ARCHIVE_LOCAL_BASE_PATH están configurados.
 if ($readEnv('ARCHIVE_DEFAULT_DRIVER', '') !== '' || $readEnv('ARCHIVE_LOCAL_BASE_PATH', '') !== '') {

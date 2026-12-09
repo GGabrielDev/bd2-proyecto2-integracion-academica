@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ApiClientError } from './api/client';
 import { fetchHealthStatus } from './api/publicApi';
 import type { DataOrigin, HealthStatusResponse } from './api/types';
 import { AcademicWorkspacePage } from './pages/academic/AcademicWorkspacePage';
@@ -16,6 +17,7 @@ function HubShell() {
   const [activeTab, setActiveTab] = useState<AppTab>('catalogo');
   const [health, setHealth] = useState<HealthStatusResponse | null>(null);
   const [healthOrigin, setHealthOrigin] = useState<DataOrigin>('api');
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -24,9 +26,18 @@ function HubShell() {
       .then((result) => {
         setHealth(result.data);
         setHealthOrigin(result.origin);
+        setHealthError(null);
       })
-      .catch(() => {
-        // Silencioso: el indicador superior muestra estado pendiente si falla el healthcheck.
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        const detail =
+          error instanceof ApiClientError
+            ? `DEGRADADO (HTTP ${error.status}: ${error.message})`
+            : 'DEGRADADO (Error de salud del servicio)';
+        setHealth(null);
+        setHealthError(detail);
       });
 
     return () => controller.abort();
@@ -119,12 +130,20 @@ function HubShell() {
         <div className="status-strip">
           <div>
             <strong>Estado del Hub:</strong>{' '}
-            {health ? `${health.status.toUpperCase()} (${health.service})` : 'Verificando...'}
+            {healthError
+              ? healthError
+              : health
+                ? `${health.status.toUpperCase()} (${health.service})`
+                : 'Verificando...'}
           </div>
           <div className="actions-row">
-            <span className={`badge ${healthOrigin === 'api' ? 'badge-api' : 'badge-mock'}`}>
-              {healthOrigin === 'api' ? 'Health /api/v1 conectado' : 'Modo Mock Local'}
-            </span>
+            {healthError ? (
+              <span className="badge badge-danger">Health /api/v1 degradado</span>
+            ) : (
+              <span className={`badge ${healthOrigin === 'api' ? 'badge-api' : 'badge-mock'}`}>
+                {healthOrigin === 'api' ? 'Health /api/v1 conectado' : 'Modo Mock Local'}
+              </span>
+            )}
             {checkingSession ? (
               <span className="badge badge-neutral">Verificando sesión...</span>
             ) : user ? (

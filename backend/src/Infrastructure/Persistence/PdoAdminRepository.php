@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence;
 
+use App\Domain\Exception\StorageException;
+use App\Infrastructure\Storage\EnvSecretResolver;
 use InvalidArgumentException;
 
 /**
@@ -215,7 +217,7 @@ final class PdoAdminRepository extends AbstractPdoRepository
         bool $activo = true,
     ): int {
         $this->assertInWhitelist($dominioAutoritativo, self::ALLOWED_DOMAINS, 'dominio_autoritativo');
-        $this->assertNoPlaintextSecretsOrOsPaths($configJson, $endpointBase);
+        $this->assertNoPlaintextSecretsOrOsPaths($configJson, $endpointBase, 'sistemas_fuente', allowRelativeHttpPaths: true);
 
         $this->prepareAndExecute(
             'INSERT INTO sistemas_fuente (
@@ -318,7 +320,7 @@ final class PdoAdminRepository extends AbstractPdoRepository
         bool $activo = true,
     ): int {
         $this->assertInWhitelist($driver, self::ALLOWED_DRIVERS, 'driver');
-        $this->assertNoPlaintextSecretsOrOsPaths($configJson, $baseUri);
+        $this->assertNoPlaintextSecretsOrOsPaths($configJson, $baseUri, $driver, allowRelativeHttpPaths: false);
 
         return $this->runInTransaction(function () use (
             $codigo,
@@ -539,48 +541,18 @@ final class PdoAdminRepository extends AbstractPdoRepository
      *
      * @param array<mixed> $configJson
      */
-    private function assertNoPlaintextSecretsOrOsPaths(array $configJson, string $baseUri): void
-    {
-        $this->assertNotAbsoluteOsPath($baseUri, 'base_uri / endpoint_base');
-
-        $walk = function (mixed $node) use (&$walk): void {
-            if (!is_array($node)) {
-                return;
-            }
-
-            foreach ($node as $key => $value) {
-                if (is_string($key)
-                    && !str_ends_with(strtolower($key), '_env')
-                    && preg_match('/(?:secret|token|password|passwd|pwd|api_key|access_key|private_key|secret_key)/i', $key) === 1
-                ) {
-                    throw new InvalidArgumentException(
-                        sprintf('Prohibido almacenar secretos en texto plano ("%s"); usar referencia *_env hacia .env.', $key)
-                    );
-                }
-
-                if (is_string($value)) {
-                    $this->assertNotAbsoluteOsPath($value, (string) $key);
-                } elseif (is_array($value)) {
-                    $walk($value);
-                }
-            }
-        };
-
-        $walk($configJson);
-    }
-
-    private function assertNotAbsoluteOsPath(string $value, string $field): void
-    {
-        if (preg_match('#^(?:/(?:var|mnt|etc|home|root|srv|tmp|usr)/|[A-Za-z]:[\\\\/])#', $value) === 1) {
-            throw new InvalidArgumentException(
-                sprintf('Prohibido almacenar rutas absolutas del sistema operativo en %s ("%s").', $field, $value)
-            );
-        }
-
-        if (preg_match('#://[^/@\s]+:[^/@\s]+@#', $value) === 1) {
-            throw new InvalidArgumentException(
-                sprintf('Prohibido almacenar credenciales embebidas en URI para %s.', $field)
-            );
+    private function assertNoPlaintextSecretsOrOsPaths(
+        array $configJson,
+        string $baseUri,
+        string $context = 'admin_config',
+        bool $allowRelativeHttpPaths = false,
+    ): void {
+        $resolver = new EnvSecretResolver();
+        try {
+            $resolver->assertSafeLogicalValue($baseUri, 'base_uri / endpoint_base', $context, $allowRelativeHttpPaths);
+            $resolver->validateConfig($configJson, $context, $allowRelativeHttpPaths);
+        } catch (StorageException $exception) {
+            throw new InvalidArgumentException($exception->getMessage(), 0, $exception);
         }
     }
 }

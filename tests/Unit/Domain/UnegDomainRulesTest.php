@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Domain;
 
-use App\Application\DomainRules\SourceOfTruthPolicy;
 use App\Application\DomainRules\UnegGradeConverter;
+use App\Domain\Policy\SourceOfTruthPolicy;
 use App\Domain\Model\EscalaOrigen;
 use App\Domain\Model\EstadoAprobacion;
 use App\Domain\Model\EvaluacionItemDto;

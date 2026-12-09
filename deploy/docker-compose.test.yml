@@ -18,6 +18,7 @@ services:
     volumes:
       - ../database/migrations/001_schema_uneg.sql:/docker-entrypoint-initdb.d/01_schema_uneg.sql:ro
       - ../database/seeds/001_seed_uneg.sql:/docker-entrypoint-initdb.d/02_seed_uneg.sql:ro
+      - ../database/seeds/002_seed_dev_users.sql:/docker-entrypoint-initdb.d/03_seed_dev_users.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s

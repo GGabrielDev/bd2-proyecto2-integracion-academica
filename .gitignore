@@ -11,6 +11,8 @@ frontend/.vite/
 deploy/.backup-tmp/
 backups/
 *.sql
+!database/migrations/*.sql
+!database/seeds/*.sql
 *.sql.gz
 *.tar.gz
 

@@ -134,9 +134,8 @@ return static function (App $app): void {
         }
     });
 
-    // RBAC readiness hook (Issue #9/#12): cuando el middleware RBAC ('operador_integracion' o 'admin')
-    // se registre en el contenedor DI bajo 'middleware.rbac.operador_integracion', protegerá esta ruta.
-    if ($container !== null && $container->has('middleware.rbac.operador_integracion')) {
-        $configRoute->add($container->get('middleware.rbac.operador_integracion'));
+    // RBAC guard: protege también POST /api/v1/mock/config cuando el contenedor registra guard.rbac.operador_integracion.
+    if ($container !== null && $container->has('guard.rbac.operador_integracion')) {
+        $configRoute->add($container->get('guard.rbac.operador_integracion'));
     }
 };

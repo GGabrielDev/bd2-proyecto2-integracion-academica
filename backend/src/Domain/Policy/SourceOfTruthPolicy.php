@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Policy;
 
 use App\Domain\Model\FuenteExterna;
+use App\Domain\Model\TipoResultado;
 use InvalidArgumentException;
 
 /**
@@ -86,6 +87,125 @@ final class SourceOfTruthPolicy
             FuenteExterna::EXT_ADMISION => null,
             FuenteExterna::EXT_BIENESTAR, FuenteExterna::EXT_REGISTRO => FuenteExterna::EXT_ADMISION,
             FuenteExterna::EXT_LMS => FuenteExterna::EXT_REGISTRO,
+        };
+    }
+
+    /**
+     * @return array{decision: string, allowed: bool, reason: string}
+     */
+    public function evaluateStudentWrite(FuenteExterna|string $source, bool $studentExists): array
+    {
+        if (!$this->canModifyStudentIdentity($source)) {
+            return [
+                'decision' => 'omitido_precedencia',
+                'allowed' => false,
+                'reason' => 'Solo ext_admision posee autoridad Source of Truth sobre la identidad del estudiante.',
+            ];
+        }
+
+        return [
+            'decision' => 'integrate',
+            'allowed' => true,
+            'reason' => $studentExists
+                ? 'Actualización idempotente de estudiante por cédula.'
+                : 'Alta de estudiante nuevo desde fuente autoritativa ext_admision.',
+        ];
+    }
+
+    /**
+     * @return array{decision: string, allowed: bool, reason: string}
+     */
+    public function evaluateBenefitEnrichment(FuenteExterna|string $source, bool $studentExists): array
+    {
+        if (!$this->canModifyBenefit($source)) {
+            return [
+                'decision' => 'omitido_precedencia',
+                'allowed' => false,
+                'reason' => 'Solo ext_bienestar posee autoridad Source of Truth sobre beneficios BSEUNEG.',
+            ];
+        }
+
+        if (!$studentExists) {
+            return [
+                'decision' => 'dependencia_faltante',
+                'allowed' => false,
+                'reason' => 'No existe el estudiante en UNEG (requiere integración previa de ext_admision).',
+            ];
+        }
+
+        return [
+            'decision' => 'integrate',
+            'allowed' => true,
+            'reason' => 'Enriquecimiento parcial de beneficio BSEUNEG en perfil_json autorizado.',
+        ];
+    }
+
+    /**
+     * @return array{decision: string, allowed: bool, reason: string}
+     */
+    public function evaluateEnrollmentWrite(FuenteExterna|string $source, bool $studentExists): array
+    {
+        if (!$this->canModifyEnrollment($source)) {
+            return [
+                'decision' => 'omitido_precedencia',
+                'allowed' => false,
+                'reason' => 'Solo ext_registro posee autoridad Source of Truth sobre inscripciones.',
+            ];
+        }
+
+        if (!$studentExists) {
+            return [
+                'decision' => 'dependencia_faltante',
+                'allowed' => false,
+                'reason' => 'Inscripción diferida: el estudiante aún no existe en UNEG.',
+            ];
+        }
+
+        return [
+            'decision' => 'integrate',
+            'allowed' => true,
+            'reason' => 'Inscripción autorizada para UPSERT.',
+        ];
+    }
+
+    /**
+     * @return array{decision: string, allowed: bool, reason: string}
+     */
+    public function evaluateGradeWrite(FuenteExterna|string $source, bool $enrollmentExists): array
+    {
+        if (!$this->canModifyGrade($source)) {
+            return [
+                'decision' => 'omitido_precedencia',
+                'allowed' => false,
+                'reason' => 'Solo ext_lms posee autoridad Source of Truth sobre calificaciones.',
+            ];
+        }
+
+        if (!$enrollmentExists) {
+            return [
+                'decision' => 'dependencia_faltante',
+                'allowed' => false,
+                'reason' => 'Calificación diferida: falta inscripción previa en ext_registro.',
+            ];
+        }
+
+        return [
+            'decision' => 'integrate',
+            'allowed' => true,
+            'reason' => 'Calificación autorizada para integración.',
+        ];
+    }
+
+    public function canRectifyGrade(TipoResultado|string $previousResult, TipoResultado|string $newResult): bool
+    {
+        $prev = $previousResult instanceof TipoResultado ? $previousResult : TipoResultado::from($previousResult);
+        $next = $newResult instanceof TipoResultado ? $newResult : TipoResultado::from($newResult);
+
+        return match ($prev) {
+            TipoResultado::OB => in_array($next, [TipoResultado::OB, TipoResultado::NUMERICA, TipoResultado::NP], true),
+            TipoResultado::NUMERICA => in_array($next, [TipoResultado::NUMERICA, TipoResultado::OB], true),
+            TipoResultado::NP => in_array($next, [TipoResultado::NP, TipoResultado::NUMERICA, TipoResultado::OB], true),
+            TipoResultado::A, TipoResultado::NA => in_array($next, [TipoResultado::A, TipoResultado::NA], true),
         };
     }
 

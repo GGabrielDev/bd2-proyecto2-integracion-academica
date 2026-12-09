@@ -102,6 +102,7 @@ abstract class MysqlIntegrationTestCase extends TestCase
         }
 
         $this->executeSqlFile($rootDir . '/database/seeds/001_seed_uneg.sql');
+        $this->executeSqlFile($rootDir . '/database/seeds/002_seed_dev_users.sql');
         self::$schemaBootstrapped = true;
     }
 

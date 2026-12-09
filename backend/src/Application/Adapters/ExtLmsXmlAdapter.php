@@ -7,15 +7,14 @@ namespace App\Application\Adapters;
 use App\Application\DomainRules\UnegGradeConverter;
 use App\Domain\Contract\AdaptationResult;
 use App\Domain\Exception\AdaptationException;
-use App\Domain\Exception\XmlSecurityException;
 use App\Domain\Model\CalificacionDto;
 use App\Domain\Model\EscalaOrigen;
 use App\Domain\Model\EvaluacionItemDto;
 use App\Domain\Model\TipoResultado;
 use App\Infrastructure\Validation\OpisJsonSchemaValidator;
+use App\Infrastructure\Xml\HardenedXmlParser;
 use DOMDocument;
 use DOMElement;
-use DOMNode;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 
@@ -26,20 +25,21 @@ use Psr\Log\LoggerInterface;
 final class ExtLmsXmlAdapter extends AbstractExternalAdapter
 {
     private const string SOURCE_VERSION = 'ext_lms-v2-xml';
-    private const int MAX_XML_BYTES = 2097152;
-    private const int MAX_XML_DEPTH = 25;
 
     private OpisJsonSchemaValidator $schemaValidator;
     private UnegGradeConverter $gradeConverter;
+    private HardenedXmlParser $xmlParser;
 
     public function __construct(
         ?OpisJsonSchemaValidator $schemaValidator = null,
         ?LoggerInterface $logger = null,
         ?UnegGradeConverter $gradeConverter = null,
+        ?HardenedXmlParser $xmlParser = null,
     ) {
         parent::__construct($logger);
         $this->schemaValidator = $schemaValidator ?? new OpisJsonSchemaValidator();
         $this->gradeConverter = $gradeConverter ?? new UnegGradeConverter();
+        $this->xmlParser = $xmlParser ?? new HardenedXmlParser();
     }
 
     public function supports(string $sourceCode, string $contractVersion = ''): bool
@@ -61,7 +61,7 @@ final class ExtLmsXmlAdapter extends AbstractExternalAdapter
             );
         }
 
-        $dom = $this->parseSafeXml($rawPayload);
+        $dom = $this->xmlParser->parse($rawPayload);
         $root = $dom->documentElement;
         if ($root === null || $root->nodeName !== 'externalAcademicReport') {
             throw AdaptationException::invalidStructure(
@@ -285,54 +285,6 @@ final class ExtLmsXmlAdapter extends AbstractExternalAdapter
         }
 
         return $localExt;
-    }
-
-    private function parseSafeXml(string $xml): DOMDocument
-    {
-        $bytes = strlen($xml);
-        if ($bytes > self::MAX_XML_BYTES) {
-            throw XmlSecurityException::payloadTooLarge($bytes, self::MAX_XML_BYTES);
-        }
-
-        if (preg_match('/<!(?:DOCTYPE|ENTITY)\b/i', $xml, $matches) === 1) {
-            throw XmlSecurityException::forbiddenConstruct(strtoupper($matches[0]));
-        }
-
-        $previousState = libxml_use_internal_errors(true);
-        libxml_clear_errors();
-
-        $dom = new DOMDocument('1.0', 'UTF-8');
-        $dom->resolveExternals = false;
-        $dom->substituteEntities = false;
-
-        $loaded = trim($xml) !== '' && $dom->loadXML($xml, LIBXML_NONET | LIBXML_COMPACT);
-        $errors = array_map(static fn (\LibXMLError $e): string => trim($e->message), libxml_get_errors());
-
-        libxml_clear_errors();
-        libxml_use_internal_errors($previousState);
-
-        if (!$loaded || $dom->documentElement === null) {
-            throw XmlSecurityException::malformedXml($errors);
-        }
-
-        $depth = $this->measureDepth($dom->documentElement);
-        if ($depth > self::MAX_XML_DEPTH) {
-            throw XmlSecurityException::maxDepthExceeded(self::MAX_XML_DEPTH);
-        }
-
-        return $dom;
-    }
-
-    private function measureDepth(DOMNode $node, int $current = 1): int
-    {
-        $max = $current;
-        foreach ($node->childNodes as $child) {
-            if ($child instanceof DOMElement) {
-                $max = max($max, $this->measureDepth($child, $current + 1));
-            }
-        }
-
-        return $max;
     }
 
     private function firstChildByTag(DOMElement $parent, string $tagName): ?DOMElement

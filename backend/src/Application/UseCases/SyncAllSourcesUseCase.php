@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\UseCases;
 
-use App\Application\DomainRules\SourceOfTruthPolicy;
 use App\Domain\Exception\AdaptationException;
+use App\Domain\Policy\SourceOfTruthPolicy;
 
 /**
  * Orchestrates full topological synchronization across all 4 heterogeneous sources:

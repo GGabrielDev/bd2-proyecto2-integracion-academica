@@ -93,7 +93,7 @@ async function withLocalFallback<T>(
 
     const shouldFallback =
       error instanceof ApiClientError &&
-      (error.isNetworkError || error.status === 404 || error.status === 502 || error.status === 503);
+      (error.isNetworkError || error.status === 404 || error.status === 502);
 
     if (!shouldFallback) {
       throw error;

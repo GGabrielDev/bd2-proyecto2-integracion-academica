@@ -9,7 +9,7 @@ use Closure;
 /**
  * Sliding-window login failure rate limiter for /api/v1/auth/login protection.
  */
-final class InMemoryLoginRateLimiter
+final class InMemoryLoginRateLimiter implements LoginRateLimiterInterface
 {
     /** @var array<string, list<int>> */
     private array $failures = [];

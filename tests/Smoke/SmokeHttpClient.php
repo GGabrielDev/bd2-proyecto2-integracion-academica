@@ -113,10 +113,14 @@ final class SmokeHttpClient
         $headers['Content-Type'] = 'application/json';
         $headers['Accept'] = 'application/json';
 
+        $body = $payload === []
+            ? '{}'
+            : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
         return $this->request(
             'POST',
             $path,
-            json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            $body,
             $headers,
             $useCookies
         );

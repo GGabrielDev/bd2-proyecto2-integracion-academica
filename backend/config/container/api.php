@@ -308,4 +308,11 @@ if ($readEnv('DB_HOST', '') !== '' || $readEnv('TEST_DB_HOST', '') !== '' || $re
     $definitions['middleware.rbac.operador_integracion'] = static fn (ContainerInterface $c): MiddlewareInterface => $c->get('guard.rbac.operador_integracion');
 }
 
+// Registra el driver de acervo activo cuando ARCHIVE_DEFAULT_DRIVER o ARCHIVE_LOCAL_BASE_PATH están configurados.
+if ($readEnv('ARCHIVE_DEFAULT_DRIVER', '') !== '' || $readEnv('ARCHIVE_LOCAL_BASE_PATH', '') !== '') {
+    $definitions[ArchiveStorageInterface::class] = static fn (ContainerInterface $c): ArchiveStorageInterface => $c
+        ->get(ArchiveStorageFactory::class)
+        ->createDefault();
+}
+
 return $definitions;

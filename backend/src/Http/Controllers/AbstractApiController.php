@@ -58,7 +58,7 @@ abstract class AbstractApiController
             throw $exception;
         }
 
-        if (!is_array($decoded) || array_is_list($decoded)) {
+        if (!is_array($decoded) || ($decoded === [] ? !str_starts_with($raw, '{') : array_is_list($decoded))) {
             throw new HttpBadRequestException($request, 'El cuerpo de la petición debe ser un objeto JSON.');
         }
 

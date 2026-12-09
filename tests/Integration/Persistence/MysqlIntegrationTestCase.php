@@ -203,6 +203,19 @@ abstract class MysqlIntegrationTestCase extends TestCase
         return null;
     }
 
+    /**
+     * Refreshes InnoDB persistent statistics before EXPLAIN FORMAT=JSON index assertions.
+     */
+    protected function refreshOptimizerStats(): void
+    {
+        $stmt = $this->pdo->query(
+            'ANALYZE TABLE estudiantes, inscripciones, calificaciones, asignaturas, periodos_academicos'
+        );
+        if ($stmt !== false) {
+            $stmt->fetchAll();
+        }
+    }
+
     private function executeSqlFile(string $path): void
     {
         $sql = file_get_contents($path);

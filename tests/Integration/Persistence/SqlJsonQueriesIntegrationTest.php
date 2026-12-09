@@ -78,6 +78,8 @@ final class SqlJsonQueriesIntegrationTest extends MysqlIntegrationTestCase
             }
         }
 
+        $this->refreshOptimizerStats();
+
         $rows = $this->queryRepo->findEstudiantesByBeneficio('beca_excelencia', 'Puerto Ordaz');
         self::assertCount(2, $rows);
         self::assertSame('beca_excelencia', $rows[0]['tipo_beneficio']);
@@ -114,6 +116,8 @@ final class SqlJsonQueriesIntegrationTest extends MysqlIntegrationTestCase
                 ['i' => $i]
             );
         }
+
+        $this->refreshOptimizerStats();
 
         $rows = $this->queryRepo->findCalificacionesByCompetencia('2026-I', 'modelado-json', 'presencial');
         self::assertCount(2, $rows);
@@ -179,8 +183,32 @@ final class SqlJsonQueriesIntegrationTest extends MysqlIntegrationTestCase
     public function testBoundary1Consulta1KardexWithPeriodoFilterAndZeroEnrollmentsStudent(): void
     {
         $admisionId = $this->lookupSourceId('ext_admision');
-        $lAdm = $this->ingestionRepo->beginBatch('40404040-1111-4111-8111-111111111111', $admisionId, 'ext_admision-v1', 1);
+        $registroId = $this->lookupSourceId('ext_registro');
+        $lmsId = $this->lookupSourceId('ext_lms');
+
+        $lAdm = $this->ingestionRepo->beginBatch('40404040-1111-4111-8111-111111111111', $admisionId, 'ext_admision-v1', 2);
         $this->ingestionRepo->upsertEstudiante($lAdm, $admisionId, 'ext_admision', $this->makeStudent('V-28999000'), ['dni' => 'V-28999000']);
+        $this->ingestionRepo->upsertEstudiante($lAdm, $admisionId, 'ext_admision', $this->makeStudent('V-28999001'), ['dni' => 'V-28999001']);
+
+        // Estudiante con inscripciones en dos lapsos distintos (2026-I y CIVA-2026)
+        $lReg = $this->ingestionRepo->beginBatch('40404040-1111-4111-8111-111111111112', $registroId, 'ext_registro-v1', 2);
+        $this->ingestionRepo->upsertInscripcion($lReg, $registroId, 'ext_registro', new InscripcionDto('V-28999001', 'INF-4214', '2026-I', '01', 1, 'presencial', 'inscrito', '2026-03-16'), ['p' => '2026-I']);
+        $this->ingestionRepo->upsertInscripcion($lReg, $registroId, 'ext_registro', new InscripcionDto('V-28999001', 'MAT-1113', 'CIVA-2026', '01', 1, 'presencial', 'inscrito', '2026-07-20'), ['p' => 'CIVA-2026']);
+
+        $lLms = $this->ingestionRepo->beginBatch('40404040-1111-4111-8111-111111111113', $lmsId, 'ext_lms-v2', 2);
+        $this->ingestionRepo->upsertCalificacion($lLms, $lmsId, 'ext_lms', $this->makeGrade('V-28999001', 'INF-4214', '2026-I', 9, 88.0, TipoResultado::NUMERICA, EstadoAprobacion::APROBADO, ['modelado-json']), ['p' => '2026-I']);
+        $this->ingestionRepo->upsertCalificacion($lLms, $lmsId, 'ext_lms', $this->makeGrade('V-28999001', 'MAT-1113', 'CIVA-2026', 6, 58.0, TipoResultado::NUMERICA, EstadoAprobacion::APROBADO, ['calculo']), ['p' => 'CIVA-2026']);
+
+        $kardexPeriodo = $this->queryRepo->findKardexByCedula('V-28999001', '2026-I');
+        self::assertNotNull($kardexPeriodo);
+        self::assertCount(1, $kardexPeriodo['registros']);
+        self::assertSame('2026-I', $kardexPeriodo['registros'][0]['periodo_codigo']);
+        self::assertEqualsWithDelta(9.0, $kardexPeriodo['resumen']['indice_academico_art34'], 0.01);
+
+        $kardexSinRegistrosEnPeriodo = $this->queryRepo->findKardexByCedula('V-28999001', '2026-T1');
+        self::assertNotNull($kardexSinRegistrosEnPeriodo);
+        self::assertSame([], $kardexSinRegistrosEnPeriodo['registros']);
+        self::assertNull($kardexSinRegistrosEnPeriodo['resumen']['indice_academico_art34']);
 
         $emptyKardex = $this->queryRepo->findKardexByCedula('V-28999000');
         self::assertNotNull($emptyKardex);

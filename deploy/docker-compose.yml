@@ -1,0 +1,121 @@
+name: uneg-integracion-academica
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-integracion_academica}
+      MYSQL_USER: ${DB_USERNAME:-uneg_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-REEMPLAZAR_CLAVE_APP_SEGURA}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-REEMPLAZAR_CLAVE_ROOT_SEGURA}
+    # Sin publicacion del puerto 3306 hacia el host/exterior en produccion
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../database/migrations/001_schema_uneg.sql:/docker-entrypoint-initdb.d/01_schema_uneg.sql:ro
+      - ../database/seeds/001_seed_uneg.sql:/docker-entrypoint-initdb.d/02_seed_uneg.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - db_internal
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/php/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_URL: ${APP_URL:-http://localhost}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-integracion_academica}
+      DB_USERNAME: ${DB_USERNAME:-uneg_app}
+      DB_PASSWORD: ${DB_PASSWORD:-REEMPLAZAR_CLAVE_APP_SEGURA}
+      EXTERNAL_API_BASE_URL: ${EXTERNAL_API_BASE_URL:-http://proxy:8080}
+      SOURCE_ADMISION_TOKEN: ${SOURCE_ADMISION_TOKEN:-}
+      SOURCE_BIENESTAR_TOKEN: ${SOURCE_BIENESTAR_TOKEN:-}
+      SOURCE_REGISTRO_TOKEN: ${SOURCE_REGISTRO_TOKEN:-}
+      SOURCE_LMS_TOKEN: ${SOURCE_LMS_TOKEN:-}
+      ARCHIVE_DEFAULT_DRIVER: ${ARCHIVE_DEFAULT_DRIVER:-local_mount}
+      ARCHIVE_LOCAL_BASE_PATH: ${ARCHIVE_LOCAL_BASE_PATH:-/mnt/acervo-archivos}
+      ARCHIVE_S3_ENDPOINT: ${ARCHIVE_S3_ENDPOINT:-}
+      ARCHIVE_S3_BUCKET: ${ARCHIVE_S3_BUCKET:-}
+      ARCHIVE_S3_REGION: ${ARCHIVE_S3_REGION:-us-east-1}
+      ARCHIVE_S3_ACCESS_KEY: ${ARCHIVE_S3_ACCESS_KEY:-}
+      ARCHIVE_S3_SECRET_KEY: ${ARCHIVE_S3_SECRET_KEY:-}
+      ARCHIVE_REMOTE_HTTP_BASE_URL: ${ARCHIVE_REMOTE_HTTP_BASE_URL:-}
+      ARCHIVE_REMOTE_HTTP_TOKEN: ${ARCHIVE_REMOTE_HTTP_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-REEMPLAZAR_SECRETO_HEX_64_CARACTERES}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-uneg_hub_session}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      AUTH_MAX_LOGIN_ATTEMPTS: ${AUTH_MAX_LOGIN_ATTEMPTS:-5}
+      AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-300}
+    volumes:
+      - ../backend:/var/www/html/backend
+      - ../schemas:/var/www/html/schemas:ro
+      - ../database:/var/www/html/database:ro
+      - ${ARCHIVE_HOST_PATH:-../storage/archives}:/mnt/acervo-archivos
+    networks:
+      - db_internal
+      - app_network
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-:80}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./php/health.php:/var/www/health/health.php:ro
+      - ../backend/public:/var/www/html/backend/public:ro
+      - ../frontend/dist:/var/www/frontend:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - app_network
+
+  adminer:
+    image: adminer:4
+    profiles: ["tools"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8081}:8080"
+    networks:
+      - db_internal
+      - app_network
+
+networks:
+  db_internal:
+    driver: bridge
+    internal: true
+  app_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:

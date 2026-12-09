@@ -1,0 +1,59 @@
+name: uneg-integracion-academica-test
+
+services:
+  db_test:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${TEST_DB_DATABASE:-integracion_academica_test}
+      MYSQL_USER: ${TEST_DB_USERNAME:-uneg_test}
+      MYSQL_PASSWORD: ${TEST_DB_PASSWORD:-REEMPLAZAR_CLAVE_TEST_SEGURA}
+      MYSQL_ROOT_PASSWORD: ${TEST_DB_ROOT_PASSWORD:-REEMPLAZAR_CLAVE_TEST_ROOT_SEGURA}
+    ports:
+      - "127.0.0.1:${TEST_DB_HOST_PORT:-3307}:3306"
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ../database/migrations/001_schema_uneg.sql:/docker-entrypoint-initdb.d/01_schema_uneg.sql:ro
+      - ../database/seeds/001_seed_uneg.sql:/docker-entrypoint-initdb.d/02_seed_uneg.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    networks:
+      - test_network
+
+  api_test:
+    build:
+      context: ..
+      dockerfile: deploy/php/Dockerfile
+    depends_on:
+      db_test:
+        condition: service_healthy
+    environment:
+      APP_ENV: testing
+      APP_DEBUG: "true"
+      DB_CONNECTION: mysql
+      DB_HOST: db_test
+      DB_PORT: 3306
+      DB_DATABASE: ${TEST_DB_DATABASE:-integracion_academica_test}
+      DB_USERNAME: ${TEST_DB_USERNAME:-uneg_test}
+      DB_PASSWORD: ${TEST_DB_PASSWORD:-REEMPLAZAR_CLAVE_TEST_SEGURA}
+      ARCHIVE_DEFAULT_DRIVER: local_mount
+      ARCHIVE_LOCAL_BASE_PATH: /mnt/acervo-archivos
+      SESSION_SECRET: testing_only_ephemeral_session_secret_64_chars_placeholder
+      SESSION_COOKIE_SECURE: "false"
+    tmpfs:
+      - /mnt/acervo-archivos
+    volumes:
+      - ..:/var/www/html
+    networks:
+      - test_network
+
+networks:
+  test_network:
+    driver: bridge
